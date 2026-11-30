@@ -12,8 +12,7 @@ from django.views.decorators.http import require_POST
 
 from orders.services import (cancel_order_items,update_order_status,OrderCancellationError)
 from admin_panel.decorators import admin_required
-
-
+from django.utils.dateparse import parse_date
 @admin_required
 def order_list(request):
 
@@ -41,7 +40,13 @@ def order_list(request):
             filters |= Q(order_id=order_uuid)
         except (ValueError, AttributeError):
             pass
+        # Search using HerSteps order number
+        if search_query.upper().startswith("HERS"):
 
+            number = search_query[4:]
+
+            if number.isdigit():
+                filters |= Q(pk=int(number))
         orders = orders.filter(filters)
 
     # Status filter
@@ -70,6 +75,29 @@ def order_list(request):
     else:
         selected_payment = ""
 
+    #date filter
+    from_date=request.GET.get("fromDate","").strip()
+    to_date=request.GET.get("toDate","").strip()
+
+    try:
+        start_date= parse_date(from_date) if from_date else None
+        end_date=parse_date(to_date) if to_date else None
+
+        if(from_date and not start_date) or (to_date and not end_date):
+            messages.error(request,"Please enter valid dates")
+        elif start_date and end_date and start_date>end_date:
+            messages.error(request,"From date. cannot be greater than to date")
+        else:
+            if start_date:
+                orders=orders.filter(created_at__date__gte=start_date)
+            if end_date:
+                orders=orders.filter(created_at__date__lte=end_date)
+
+    except ValueError:
+        messages.error(request,"Please enter valid dates.")
+
+
+
     # Sorting
     selected_sort = request.GET.get(
             "sort", "newest"
@@ -88,6 +116,10 @@ def order_list(request):
     orders = orders.order_by(
         *sort_options[selected_sort]
     )
+    
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    query_string = query_params.urlencode()
 
     # Pagination
     paginator = Paginator(orders, 10)
@@ -107,6 +139,9 @@ def order_list(request):
             "selected_sort": selected_sort,
             "status_choices": Order.ORDER_STATUS,
             "selected_payment": selected_payment,
+            "from_date": from_date,
+            "to_date": to_date,
+            "query_string": query_string,
         }
     )
 

@@ -104,12 +104,17 @@ class Order(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    
+
     class Meta:
         ordering = ["-created_at"]
-
+    @property
+    def order_number(self):
+    
+        return f"HERS{self.pk:03d}"
+    
     def __str__(self):
         return f"Order {self.order_id}"
-
 
 class OrderItem(models.Model):
 

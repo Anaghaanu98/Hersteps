@@ -263,7 +263,57 @@
     .om-pagination a:focus-visible { outline: 3px solid rgba(139, 124, 255, .5); outline-offset: 2px; }
     .om-pagination .is-disabled { opacity: .45; pointer-events: none; }
     .om-pagination .page-count { font-weight: 600; white-space: nowrap; }
+    /* ---------- Date Range Filter ---------- */
 
+.om-date-range {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.om-date-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.om-date-field label {
+    padding-left: 12px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.om-date-input {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    padding: 0 18px;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .92);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: border-color .2s ease,
+                box-shadow .2s ease;
+}
+
+.om-date-input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px rgba(91, 80, 240, .14);
+}
+
+@media (max-width: 720px) {
+    .om-date-range {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+}
     /* ---------- Animations ---------- */
     @keyframes omFlow { from { background-position: 0% 0; } to { background-position: 200% 0; } }
     @keyframes omMorph {
@@ -387,7 +437,38 @@
             </select>
 
             <a href="{% url 'admin_panel:order_list' %}" class="om-clear">Clear</a>
+             <!-- Date Range Filter -->
+<div class="om-date-range">
 
+    <div class="om-date-field">
+        <label for="fromDate">From Date</label>
+
+        <input
+            type="date"
+            id="fromDate"
+            name="fromDate"
+            value="{{ from_date }}"
+            class="form-input om-date-input"
+            onchange="this.form.requestSubmit()"
+        >
+    </div>
+
+    <div class="om-date-field">
+        <label for="toDate">To Date</label>
+
+        <input
+            type="date"
+            id="toDate"
+            name="toDate"
+            value="{{ to_date }}"
+            class="form-input om-date-input"
+            onchange="this.form.requestSubmit()"
+        >
+    </div>
+
+</div>
+
+</form>
         </form>
 
         <span class="om-count">
@@ -414,7 +495,7 @@
             <tbody>
                 {% for order in orders %}
                 <tr>
-                    <td class="om-id" data-label="Order ID">{{ order.order_id }}</td>
+                    <td class="om-id" data-label="Order ID">{{ order.order_number }}</td>
                     <td data-label="Customer">
                         <div class="om-customer">
                             <div>

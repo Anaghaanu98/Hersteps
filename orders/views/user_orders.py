@@ -7,6 +7,9 @@ from orders.services import (cancel_order_items, create_return_request,OrderCanc
 from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.db.models import Q,Prefetch
+from django.db.models import Q, Value, CharField
+from django.db.models.functions import Concat, Cast, LPad, Greatest, Length
+from django.db.models import Count
 
 @login_required(login_url="login")
 def order_list(request):
@@ -14,18 +17,48 @@ def order_list(request):
     orders = (
         Order.objects.filter(user=request.user)
         .prefetch_related("items")
+        .annotate(
+            display_order_id=Concat(
+                Value("HERS"),
+                LPad(
+                    Cast("pk", output_field=CharField()),
+                    Greatest(
+                        Value(3),
+                        Length(Cast("pk", output_field=CharField()))
+                    ),
+                    Value("0")
+                ),
+                output_field=CharField()
+            )
+        )
         .order_by("-created_at")
     )
+    
     # SEARCH
     search_query = request.GET.get("q", "").strip()
 
     if search_query:
         orders = orders.filter(
+            Q(display_order_id__icontains=search_query)|
             Q(order_id__icontains=search_query)
             | Q(items__product_name__icontains=search_query)
             | Q(order_status__icontains=search_query)
         ).distinct()
 
+    #sort
+    # products_num=request.GET.get("item_count","")
+
+    # orders=Order.objects.annotate(item_count=Count("items__quantity"))
+
+    # if products_num=="highest":
+    #    orders=orders.order_by("-item_count","-pk")
+    # elif products_num=="Lowest":
+    #    orders=orders.order_by("item_count","-pk")
+    
+    # Preserve search during pagination
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    query_string = query_params.urlencode()
 
     paginator = Paginator(orders, 10)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -36,6 +69,10 @@ def order_list(request):
         {
             "orders": page_obj,
             "page_obj": page_obj,
+            "search_query": search_query,
+            "query_string": query_string,
+            
+                   
         }
     )
 
