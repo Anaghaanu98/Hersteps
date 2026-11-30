@@ -402,6 +402,22 @@
         <button type="submit" class="order-search-btn">
             Search
         </button>
+     {% comment %} <form method="GET" > 
+        <select name="item_count" onchange="this.form.requestSubmit()">
+            <option value="">Sort by</option>
+            <option value="highest"
+                {%if products_num == "highest"%}selected{%endif%}>Highest
+            </option>
+            <option value="Lowest"
+                {%if products_num == "Lowest"%}selected{%endif%}>
+                Lowest
+        </option>
+    </select>
+</form> {% endcomment %}
+   
+
+
+        
 
         {% if search_query %}
             <a href="{% url 'orders:order_list' %}"
@@ -427,7 +443,7 @@
             <tbody>
                 {% for order in orders %}
                 <tr>
-                    <td class="order-id" data-label="Order ID">{{ order.order_id }}</td>
+                    <td class="order-id" data-label="Order ID">{{ order.order_number }}</td>
                     <td class="order-date" data-label="Date">{{ order.created_at|date:"d M Y" }}</td>
 
                     <td class="order-payment" data-label="Payment">{{ order.get_payment_method_display }}</td>
@@ -457,7 +473,7 @@
 
     <div class="orders-pagination">
         {% if page_obj.has_previous %}
-            <a href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">← Previous</a>
+            <a href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }">← Previous</a>
         {% else %}
             <span class="is-disabled" aria-disabled="true">← Previous</span>
         {% endif %}

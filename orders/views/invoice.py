@@ -149,7 +149,7 @@ def download_invoice(request, order_uuid):
 
     invoice_info = [
         ["Invoice Number", invoice_number],
-        ["Order ID", str(order.order_id)],
+        ["Order ID", str(order.order_number)],
         [
             "Invoice Date",
             download_date.strftime("%d %B %Y"),
