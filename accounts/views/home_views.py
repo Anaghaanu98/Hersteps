@@ -39,8 +39,6 @@ def home_view(request):
     )
 def shop_view(request):
     
-    # AUTOMATICALLY DISABLE ZERO-STOCK PRODUCTS
-    
      Product.objects.annotate(calculated_stock=Coalesce(
             Sum("variants__stock"),
             Value(0),

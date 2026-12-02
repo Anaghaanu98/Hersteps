@@ -146,32 +146,30 @@ def verify_email_view(request):
     if request.method == "POST":
         action = request.POST.get("action", "verify")
         if action == "resend":
-         now = timezone.now()
+           now = timezone.now()
 
-         otp = generate_otp()
+           otp = generate_otp()
 
-         OTPVerification.objects.update_or_create(
-          user=user,
-          defaults={
-            "otp_hash": make_password(otp),
-            "expires_at": now + timedelta(minutes=OTP_EXPIRY_MINUTES),
-            "attempts": 0,
-            "last_sent_at": now,
-           },
-          )
+           OTPVerification.objects.update_or_create(user=user,
+           defaults={
+                "otp_hash": make_password(otp),
+                "expires_at": now + timedelta(minutes=OTP_EXPIRY_MINUTES),
+                "attempts": 0,
+                "last_sent_at": now,
+            },
+           )
 
-         try:
-          send_verification_email(user, otp)
-         except Exception:
-          logger.exception("Resend verification email failed")
-          messages.error(
-            request,
-            "We couldn't send the email. Please try again later."
-         )
-         else:
-          messages.success(request, "A new OTP has been sent.")
+           try:
+             send_verification_email(user, otp)
+           except Exception:
+              logger.exception("Resend verification email failed")
+              messages.error(request,
+                  "We couldn't send the email. Please try again later."
+           )
+           else:
+              messages.success(request, "A new OTP has been sent.")
 
-         return redirect("verify_email")
+           return redirect("verify_email")
      
 
         otp = request.POST.get("otp", "").strip()
@@ -305,8 +303,10 @@ def login_view(request):
             return redirect("verify_email")
 
          else:
-            auth_login(request, authenticated_user)
-            return redirect("home")
+             auth_login(request, authenticated_user)
+             if authenticated_user.is_staff or authenticated_user.is_superuser:
+                   return redirect("admin_panel:admin_dashboard")
+             return redirect("home")
 
     return render(request, "accounts/login.html")
 
