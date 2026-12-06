@@ -1,0 +1,500 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Transaction History | HerSteps{% endblock %}
+{% block page_class %}page--full{% endblock %}
+
+{% block extra_css %}
+<style>
+    .wallet-page {
+        width: 100%;
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 36px 24px 80px;
+        color: var(--text);
+    }
+
+    .wallet-page * {
+        box-sizing: border-box;
+    }
+
+    /* Back Button */
+
+    .wallet-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 24px;
+        padding: 8px 14px;
+        border-radius: 30px;
+        color: var(--brown);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background .2s ease;
+    }
+
+    .wallet-back:hover {
+        background: rgba(153, 66, 10, .08);
+    }
+
+    /* Page Heading */
+
+    .wallet-heading {
+        margin-bottom: 28px;
+    }
+
+    .wallet-heading h1 {
+        margin: 0 0 8px;
+        text-align: left;
+        font-family: var(--font-serif);
+        font-size: 46px;
+        color: var(--heading);
+    }
+
+    .wallet-heading p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+    }
+
+    /* Search and Date Filters */
+
+    .wt-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 14px;
+        margin-bottom: 26px;
+        padding: 20px;
+        border: 1px solid #efdfd4;
+        border-radius: 16px;
+        background: #fff;
+    }
+
+    .wt-search {
+        flex: 2;
+        min-width: 220px;
+    }
+
+    .wt-date-field {
+        flex: 1;
+        min-width: 150px;
+    }
+
+    .wt-filters label {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .wt-filters .form-input {
+        width: 100%;
+        height: 46px;
+        font-size: 13px;
+    }
+
+    .wt-search-box {
+        position: relative;
+    }
+
+    .wt-search-box input {
+        padding-right: 44px;
+    }
+
+    .wt-search-btn {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 44px;
+        height: 46px;
+        display: grid;
+        place-items: center;
+        border: none;
+        background: transparent;
+        color: var(--brown);
+        cursor: pointer;
+    }
+
+    .wt-search-btn svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+    }
+
+    .wt-clear {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 46px;
+        padding: 0 18px;
+        color: var(--brown);
+        background: #fdf0e6;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .wt-clear:hover {
+        background: #f2dfd2;
+    }
+
+    /* Transaction List */
+
+    .wt-list {
+        padding: 6px 24px;
+        border: 1px solid #efdfd4;
+        border-radius: 20px;
+        background: #fff;
+        box-shadow: 0 12px 30px -24px
+            rgba(70, 42, 25, .3);
+    }
+
+    .wt-row {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 22px 0;
+        border-bottom: 1px solid #f0e5de;
+    }
+
+    .wt-row:last-child {
+        border-bottom: none;
+    }
+
+    .wt-icon {
+        width: 48px;
+        height: 48px;
+        flex-shrink: 0;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    .wt-icon.credit {
+        background: #e8f5ec;
+        color: #247a45;
+    }
+
+    .wt-icon.debit {
+        background: #fdf0e6;
+        color: var(--brown);
+    }
+
+    .wt-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .wt-info h3 {
+        margin: 0 0 7px;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--heading);
+    }
+
+    .wt-info p {
+        margin: 4px 0;
+        font-size: 12px;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+    }
+
+    .wt-amount {
+        text-align: right;
+        font-size: 17px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .wt-amount.credit {
+        color: #247a45;
+    }
+
+    .wt-amount.debit {
+        color: var(--text);
+    }
+
+    .wt-amount span {
+        display: block;
+        margin-top: 6px;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--muted);
+    }
+
+    /* Empty State */
+
+    .wt-empty {
+        padding: 55px 20px;
+        text-align: center;
+    }
+
+    .wt-empty-icon {
+        font-size: 36px;
+        color: var(--brown);
+    }
+
+    .wt-empty h3 {
+        margin: 14px 0 8px;
+        color: var(--heading);
+        font-size: 18px;
+    }
+
+    .wt-empty p {
+        color: var(--muted);
+        font-size: 14px;
+    }
+
+    /* Responsive Design */
+
+    @media (max-width: 600px) {
+        .wallet-page {
+            padding: 24px 16px 50px;
+        }
+
+        .wallet-heading h1 {
+            font-size: 36px;
+        }
+
+        .wt-list {
+            padding: 4px 14px;
+        }
+
+        .wt-row {
+            gap: 10px;
+        }
+
+        .wt-icon {
+            width: 36px;
+            height: 36px;
+            font-size: 17px;
+        }
+
+        .wt-info h3 {
+            font-size: 13px;
+        }
+
+        .wt-info p {
+            font-size: 11px;
+        }
+
+        .wt-amount {
+            font-size: 14px;
+        }
+
+        .wt-search {
+            flex-basis: 100%;
+            min-width: 0;
+        }
+
+        .wt-date-field {
+            min-width: 120px;
+        }
+
+        .wt-filters {
+            padding: 14px;
+            gap: 12px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="wallet-page">
+
+    <!-- Back Button -->
+
+    <a href="{% url 'wallet:wallet' %}"
+       class="wallet-back">
+        ← Back to Wallet
+    </a>
+
+    <!-- Page Heading -->
+
+    <div class="wallet-heading">
+
+        <h1>Transaction History</h1>
+
+        <p>View all your wallet transactions.</p>
+
+    </div>
+
+    <!-- Search and Date Filters -->
+
+    <form method="GET"
+          action="{% url 'wallet:transaction_list' %}"
+          class="wt-filters">
+
+        <!-- Transaction ID Search -->
+
+        <div class="wt-search">
+
+            <label for="transactionSearch">
+                Transaction ID
+            </label>
+
+            <div class="wt-search-box">
+
+                <input type="search"
+                       id="transactionSearch"
+                       name="q"
+                       value="{{ search_query }}"
+                       placeholder="Search transaction ID"
+                       class="form-input">
+
+                <button type="submit"
+                        class="wt-search-btn"
+                        aria-label="Search transactions">
+
+                    <svg viewBox="0 0 24 24">
+                        <circle cx="10.5" cy="10.5" r="6.5"/>
+                        <path d="m16 16 5 5"/>
+                    </svg>
+
+                </button>
+
+            </div>
+
+        </div>
+
+        <!-- From Date -->
+
+        <div class="wt-date-field">
+
+            <label for="fromDate">From Date</label>
+
+            <input type="date"
+                   id="fromDate"
+                   name="fromDate"
+                   value="{{ from_date }}"
+                   class="form-input"
+                   onchange="this.form.requestSubmit()">
+
+        </div>
+
+        <!-- To Date -->
+
+        <div class="wt-date-field">
+
+            <label for="toDate">To Date</label>
+
+            <input type="date"
+                   id="toDate"
+                   name="toDate"
+                   value="{{ to_date }}"
+                   class="form-input"
+                   onchange="this.form.requestSubmit()">
+
+        </div>
+
+        <!-- Clear Filters -->
+
+        <a href="{% url 'wallet:transaction_list' %}"
+           class="wt-clear">
+            Clear
+        </a>
+
+    </form>
+
+    <!-- Complete Transaction History -->
+
+    <div class="wt-list">
+
+        {% for txn in transactions %}
+
+            <div class="wt-row">
+
+                <!-- Transaction Icon -->
+
+                <div class="wt-icon {{ txn.transaction_type }}">
+
+                    {% if txn.transaction_type == "credit" %}
+                        ↓
+                    {% else %}
+                        ↑
+                    {% endif %}
+
+                </div>
+
+                <!-- Transaction Information -->
+
+                <div class="wt-info">
+
+                    <h3>
+                        {{ txn.get_transaction_purpose_display }}
+                    </h3>
+
+                    <p>
+                        Transaction ID: {{ txn.transaction_id }}
+                    </p>
+
+                    {% if txn.order %}
+                        <p>
+                            Order ID: {{ txn.order.order_number }}
+                        </p>
+                    {% endif %}
+
+                    <p>
+                        {{ txn.created_at|date:"d M Y, h:i A" }}
+                    </p>
+
+                </div>
+
+                <!-- Transaction Amount -->
+
+                <div class="wt-amount {{ txn.transaction_type }}">
+
+                    {% if txn.transaction_type == "credit" %}
+                        +₹{{ txn.amount|floatformat:2 }}
+                    {% else %}
+                        -₹{{ txn.amount|floatformat:2 }}
+                    {% endif %}
+
+                    <span>
+                        {{ txn.get_transaction_type_display }}
+                    </span>
+
+                </div>
+
+            </div>
+
+        {% empty %}
+
+            <div class="wt-empty">
+
+                <div class="wt-empty-icon">↔</div>
+
+                <h3>No transactions found</h3>
+
+                {% if search_query or from_date or to_date %}
+
+                    <p>
+                        Try changing your search or date range.
+                    </p>
+
+                {% else %}
+
+                    <p>
+                        Your wallet transactions will appear here.
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</div>
+
+{% endblock %}
