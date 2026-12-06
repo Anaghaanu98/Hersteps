@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'wishlist',
     'cart',
     'orders',
+    'wallet',
 ]
 
 MIDDLEWARE = [
@@ -177,3 +178,9 @@ CLOUDINARY_STORAGE = {
     "API_KEY": os.getenv("CLOUDINARY_API_KEY"),
     "API_SECRET": os.getenv("CLOUDINARY_API_SECRET"),
 }
+
+# RAZORPAY CONFIGURATION
+
+RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID")
+
+RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET")
