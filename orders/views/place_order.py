@@ -10,7 +10,7 @@ from admin_panel.models import ProductVariant
 from cart.models import Cart
 from my_accounts.models import Address
 from orders.models import Order, OrderItem,OrderStatusHistory
-
+from wallet.services import debit_wallet, WalletError
 
 class OrderValidationError(Exception):
     pass
@@ -22,7 +22,16 @@ def place_order(request):
 
     try:
         with transaction.atomic():
+            # VALIDATE PAYMENT METHOD
 
+            payment_method = request.POST.get(
+                "payment_method",
+            )
+            print("Received payment method:", payment_method)
+            if payment_method not in ("cod", "wallet"):
+                raise OrderValidationError(
+                    "Please select a valid payment method."
+                )
             # Validate delivery address
             address_mode = request.session.get(
                 "checkout_address_mode", "saved"
@@ -194,7 +203,7 @@ def place_order(request):
                 discount=discount,
                 shipping_charge=shipping_charge,
                 total_amount=total_amount,
-                payment_method="cod",
+                payment_method=payment_method,
                 payment_status="pending",
                 order_status="pending",
             )
@@ -210,7 +219,22 @@ def place_order(request):
                 OrderItem(order=order, **data)
                 for data in order_items_data
             ])
+            # PROCESS WALLET PAYMENT
 
+            if payment_method == "wallet":
+
+                debit_wallet(
+                    user=request.user,
+                    amount=total_amount,
+                    order=order,
+                    description=f"Payment for order {order.order_number}"
+                )
+
+                order.payment_status = "paid"
+
+                order.save(
+                    update_fields=["payment_status", "updated_at"]
+                )
             # Deduct stock
             for item in cart_items:
                 variant = variants[item.variant_id]
@@ -227,7 +251,7 @@ def place_order(request):
                 user=request.user
             ).delete()
 
-    except OrderValidationError as error:
+    except (OrderValidationError,WalletError) as error:
         messages.error(request, str(error))
         return redirect("orders:checkout")
 

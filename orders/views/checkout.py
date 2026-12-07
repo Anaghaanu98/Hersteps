@@ -4,7 +4,7 @@ from orders.forms import CheckoutAddressForm
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
-
+from wallet.services import get_or_create_wallet
 from cart.models import Cart
 from my_accounts.models import Address
 
@@ -106,7 +106,11 @@ def checkout_view(request):
         subtotal + shipping_charge - discount
     )
 
-    
+    # WALLET PAYMENT
+
+    wallet = get_or_create_wallet(request.user)
+    wallet_balance = wallet.balance
+    can_pay_with_wallet = wallet_balance >= total_amount
 
     addresses = list(
         Address.objects.filter(
@@ -279,6 +283,8 @@ def checkout_view(request):
         "new_address_type": new_address_type,
         "new_address_confirmed": bool(saved_new_address),
         "new_delivery_address": saved_new_address,
+        "wallet_balance": wallet_balance,
+        "can_pay_with_wallet": can_pay_with_wallet,
     }
 
     return render(

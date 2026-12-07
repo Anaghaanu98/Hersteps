@@ -12,9 +12,7 @@ class WalletError(Exception):
 def get_or_create_wallet(user):
 
     wallet, created = Wallet.objects.get_or_create(
-        user=user
-    )
-
+        user=user)
     return wallet
 
 
