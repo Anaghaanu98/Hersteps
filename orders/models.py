@@ -1,8 +1,9 @@
 
 import uuid
-
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
+from django.db.models import Q
 from django.core.validators import MinValueValidator
 
 
@@ -245,3 +246,68 @@ class ReturnRequest(models.Model):
 
     def __str__(self):
         return f"Return Request - {self.order_item.product_name}"
+
+
+class Payment(models.Model):
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("success", "Success"),
+        ("failed", "Failed"),
+    ]
+    payment_id = models.UUIDField(
+        default=uuid.uuid4,
+        unique=True,
+        editable=False
+    )
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="payments"
+    )
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))]
+    )
+    razorpay_order_id = models.CharField(
+        max_length=100,
+        unique=True,
+        null=True,
+        blank=True
+    )
+    razorpay_payment_id = models.CharField(
+        max_length=100,
+        unique=True,
+        null=True,
+        blank=True
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default="pending"
+    )
+    failure_reason = models.CharField(
+        max_length=255,
+        blank=True
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True
+    )
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount__gt=0),
+                name="order_payment_positive_amount"
+            ),
+            models.UniqueConstraint(
+                fields=["order"],
+                condition=Q(status="success"),
+                name="unique_successful_order_payment"
+            )
+        ]
+    def __str__(self):
+        return f"{self.order.order_number} - {self.status}"

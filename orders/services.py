@@ -10,7 +10,7 @@ from orders.models import Order, OrderItem, OrderStatusHistory
 from django.db.models import F
 from django.utils import timezone
 from orders.models import ReturnRequest
-
+from wallet.services import credit_wallet, WalletError
 
 class OrderCancellationError(Exception):
     pass
@@ -21,7 +21,7 @@ def cancel_order_items(order_id, item_id=None, reason="",cancelled_by=None):
 
     
     order = Order.objects.select_for_update().get(pk=order_id)
-
+    previous_total = order.total_amount
    
     if order.order_status != "pending":
         raise OrderCancellationError(
@@ -63,12 +63,11 @@ def cancel_order_items(order_id, item_id=None, reason="",cancelled_by=None):
                 "This product has already been cancelled."
             )
 
-    
-    # Prevent incorrect recalculation if discounts are added.
-    # if order.discount != Decimal("0.00"):
-    #     raise OrderCancellationError(
-    #         "Cancellation requires a discount adjustment."
-    #     )
+   # Prevent incorrect refunds for discounted orders
+    if order.discount != Decimal("0.00"):
+      raise OrderCancellationError(
+         "Cancellation requires a discount adjustment."
+     )
 
     # Lock variants in a consistent order
     variant_ids = sorted({
@@ -151,7 +150,41 @@ def cancel_order_items(order_id, item_id=None, reason="",cancelled_by=None):
             "updated_at"
         ]
     )
-
+    credited_amount = Decimal("0.00")
+    # WALLET CANCELLATION REFUND
+    if (
+        order.payment_method in ("wallet","razorpay")
+        and order.payment_status == "paid"
+    ):
+        refund_amount = previous_total - order.total_amount
+        remaining_refund = refund_amount
+        try:
+            for index, item in enumerate(items_to_cancel):
+                if index == len(items_to_cancel) - 1:
+                    item_refund = remaining_refund
+                else:
+                    item_refund = min(
+                        item.item_total,
+                        remaining_refund
+                    )
+                if item_refund > Decimal("0.00"):
+                    credit_wallet(
+                        user=order.user,
+                        amount=item_refund,
+                        purpose="cancellation_refund",
+                        order=order,
+                        order_item=item,
+                        description=(
+                            f"Cancellation refund for "
+                            f"{item.product_name} - "
+                            f"{order.order_number}"
+                        )
+                    )
+                    credited_amount += item_refund
+                    remaining_refund -= item_refund
+        except WalletError as error:
+            raise OrderCancellationError(str(error)) from error
+    order.refunded_amount = credited_amount
     return order
 
 
@@ -268,61 +301,94 @@ def create_return_request(order_item_id, user, reason):
 
 @transaction.atomic
 def review_return_request(return_request_id, decision):
-
     if decision not in ("approved", "rejected"):
         raise ReturnRequestError("Invalid return decision.")
-
-    # Lock the order item first to prevent concurrent reviews
-    request_item_id = ReturnRequest.objects.values_list(
-        "order_item_id", flat=True
+    # Get order item and order IDs
+    request_item_id, order_id = ReturnRequest.objects.values_list(
+        "order_item_id",
+        "order_item__order_id"
     ).get(pk=return_request_id)
-
-    item = OrderItem.objects.select_for_update().get(
-        pk=request_item_id
+    # Lock order
+    order = Order.objects.select_for_update().get(
+        pk=order_id
     )
-
+    # Lock order item
+    item = OrderItem.objects.select_for_update().get(
+        pk=request_item_id,
+        order=order
+    )
+    # Lock return request
     return_request = ReturnRequest.objects.select_for_update().get(
         pk=return_request_id,
         order_item=item
     )
-
     if return_request.status != "pending":
         raise ReturnRequestError(
             "This return request has already been reviewed."
         )
-
     if item.status != "return_requested":
         raise ReturnRequestError(
             "This product is not awaiting return approval."
         )
-
+    credited_amount = Decimal("0.00")
     if decision == "approved":
-
-        # Restore stock only once, on approval
+        # Validate order status
+        if order.order_status != "delivered":
+            raise ReturnRequestError(
+                "Only delivered orders can be returned."
+            )
+        # Validate payment method
+        if order.payment_method not in ("cod", "wallet","razorpay"):
+            raise ReturnRequestError(
+                "Refund is not supported for this payment method."
+            )
+        # Validate payment status
+        if order.payment_status != "paid":
+            raise ReturnRequestError(
+                "Order payment has not been completed."
+            )
+        # Prevent incorrect discounted refunds
+        if order.discount != Decimal("0.00"):
+            raise ReturnRequestError(
+                "Return requires a discount adjustment."
+            )
+        # Restore stock only once
         ProductVariant.objects.select_for_update().get(
             pk=item.variant_id
         )
-
         ProductVariant.objects.filter(
             pk=item.variant_id
         ).update(
             stock=F("stock") + item.quantity
         )
-
         item.status = "returned"
-
+        item.save(update_fields=["status"])
+        # CREDIT REFUND TO WALLET
+        refund_amount = item.item_total
+        try:
+            wallet_transaction=credit_wallet(
+                user=order.user,
+                amount=refund_amount,
+                purpose="return_refund",
+                order=order,
+                order_item=item,
+                description=(
+                    f"Return refund for "
+                    f"{item.product_name} - "
+                    f"{order.order_number}"
+                )
+            )
+            credited_amount=wallet_transaction.amount
+        except WalletError as error:
+            raise ReturnRequestError(str(error)) from error
     else:
         # Rejected: product remains with customer
         item.status = "active"
-
-    item.save(update_fields=["status"])
-
+        item.save(update_fields=["status"])
     return_request.status = decision
     return_request.reviewed_at = timezone.now()
-
     return_request.save(
         update_fields=["status", "reviewed_at"]
     )
-
+    return_request.refunded_amount=credited_amount
     return return_request
-

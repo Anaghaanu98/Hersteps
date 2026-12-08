@@ -20,4 +20,3 @@ urlpatterns = [
     path("my-orders/<uuid:order_id>/purchase-order/",invoice.download_purchase_order,name="download_purchase_order"),
 
 ]
-

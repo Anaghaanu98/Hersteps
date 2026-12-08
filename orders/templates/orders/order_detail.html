@@ -549,7 +549,31 @@
     line-height: 1.6;
     overflow-wrap: anywhere;
 }
-
+.od-refund-message {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px;
+    margin: 16px 0;
+    background: #e8f5e9;
+    border: 1px solid #c8e6c9;
+    border-radius: 14px;
+    color: #267342;
+    font-size: 14px;
+}
+.od-refund-message i {
+    font-size: 20px;
+    margin-top: 2px;
+}
+.od-refund-message p {
+    margin: 6px 0;
+    line-height: 1.6;
+}
+.od-refund-message a {
+    color: #267342;
+    font-weight: 700;
+    text-decoration: underline;
+}
 .od-cancellation-reason strong {
     font-weight: 700;
 }
@@ -858,7 +882,21 @@
                     </details>
 
                     {% endif %}
-
+                     {% if order.order_status != "cancelled" and item.status == "cancelled" and item.refund_amount > 0 %}
+                        <div class="od-refund-message">
+                            <i class="fa-solid fa-circle-check"></i>
+                            <div>
+                                <strong>Refund credited successfully</strong>
+                                <p>
+                                    Refund of ₹{{ item.refund_amount|floatformat:2 }}
+                                    has been credited to your wallet.
+                                </p>
+                                <a href="{% url 'wallet:wallet' %}">
+                                    View Wallet
+                                </a>
+                            </div>
+                        </div>
+                        {% endif %}
                     <!-- Return Request -->
                     {% if order.order_status == "delivered" %}
 
@@ -918,6 +956,22 @@
                         {% endif %}
 
                     {% endif %}
+                    <!-- Return Refund Message -->
+                {% if item.status == "returned" and item.return_refund_amount > 0 %}
+                <div class="od-refund-message">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <div>
+                        <strong>Refund credited successfully</strong>
+                        <p>
+                            Refund of ₹{{ item.return_refund_amount|floatformat:2 }}
+                            has been credited to your wallet.
+                        </p>
+                        <a href="{% url 'wallet:wallet' %}">
+                            View Wallet
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
 
                 </div>
 
@@ -925,6 +979,21 @@
 
             {% endfor %}
         </div>
+        {% if order.order_status == "cancelled" and order_refund_amount > 0 %}
+<div class="od-refund-message">
+    <i class="fa-solid fa-circle-check"></i>
+    <div>
+        <strong>Refund credited successfully</strong>
+        <p>
+            Refund of ₹{{ order_refund_amount|floatformat:2 }}
+            has been credited to your wallet.
+        </p>
+        <a href="{% url 'wallet:wallet' %}">
+            View Wallet
+        </a>
+    </div>
+</div>
+{% endif %}
     </section>
 
 </div>
