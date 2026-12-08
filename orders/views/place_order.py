@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 from admin_panel.models import ProductVariant
 from cart.models import Cart
 from my_accounts.models import Address
-from orders.models import Order, OrderItem,OrderStatusHistory
+from orders.models import Order, OrderItem,OrderStatusHistory,Payment
 from wallet.services import debit_wallet, WalletError
 
 class OrderValidationError(Exception):
@@ -27,8 +27,8 @@ def place_order(request):
             payment_method = request.POST.get(
                 "payment_method",
             )
-            print("Received payment method:", payment_method)
-            if payment_method not in ("cod", "wallet"):
+            
+            if payment_method not in ("cod", "wallet","razorpay"):
                 raise OrderValidationError(
                     "Please select a valid payment method."
                 )
@@ -235,6 +235,12 @@ def place_order(request):
                 order.save(
                     update_fields=["payment_status", "updated_at"]
                 )
+            elif payment_method == "razorpay":
+                    Payment.objects.create(
+                        order=order,
+                        amount=total_amount,
+                        status="pending"
+                    )
             # Deduct stock
             for item in cart_items:
                 variant = variants[item.variant_id]
@@ -265,8 +271,15 @@ def place_order(request):
     ]:
         request.session.pop(key, None)
 
-    messages.success(request, "Your order has been placed successfully!")
-
+    if order.payment_method == "razorpay":
+        return redirect(
+            "orders:razorpay_payment",
+            order_uuid=order.order_id
+        )
+    messages.success(
+        request,
+        "Your order has been placed successfully!"
+    )
     return redirect(
         "orders:order_success",
         order_uuid=order.order_id
@@ -275,13 +288,28 @@ def place_order(request):
 
 @login_required(login_url="login")
 def order_success(request, order_uuid):
-
     order = get_object_or_404(
         Order.objects.prefetch_related("items"),
         order_id=order_uuid,
         user=request.user
     )
-
+    if order.order_status == "cancelled":
+        return redirect(
+            "orders:order_detail",
+            order_uuid=order.order_id
+        )
+    if (
+        order.payment_method in ("razorpay", "wallet")
+        and order.payment_status != "paid"
+    ):
+        messages.error(
+            request,
+            "Payment has not been completed for this order."
+        )
+        return redirect(
+            "orders:order_detail",
+            order_uuid=order.order_id
+        )
     return render(
         request,
         "orders/order_success.html",

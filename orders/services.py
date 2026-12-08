@@ -196,7 +196,13 @@ def update_order_status(order_id, new_status, changed_by):
     order = Order.objects.select_for_update().get(
         pk=order_id
     )
-
+    if (
+        order.payment_method in ("razorpay", "wallet")
+        and order.payment_status != "paid"
+    ):
+        raise OrderCancellationError(
+            "Order status cannot be updated until payment is completed."
+        )
     # Only the immediate next status is allowed
     allowed_transitions = {
         "pending": "shipped",
