@@ -53,26 +53,36 @@ def return_request_list(request):
 @admin_required
 @require_POST
 def admin_review_return(request, request_id):
-
     return_request = get_object_or_404(
         ReturnRequest,
         pk=request_id
     )
-
     decision = request.POST.get("decision", "")
-
     try:
-        review_return_request(
+        reviewed_request = review_return_request(
             return_request_id=return_request.pk,
             decision=decision
         )
-
-        messages.success(
-            request,
-            f"Return request {decision} successfully."
-        )
-
+        if decision == "approved":
+            if reviewed_request.refunded_amount > 0:
+                messages.success(
+                    request,
+                    f"Return request approved successfully. "
+                    f"Stock has been restored. "
+                    f"₹{reviewed_request.refunded_amount:.2f} "
+                    f"has been credited to the customer's wallet."
+                )
+            else:
+                messages.success(
+                    request,
+                    "Return request approved successfully. "
+                    "Stock has been restored."
+                )
+        else:
+            messages.success(
+                request,
+                "Return request rejected successfully."
+            )
     except ReturnRequestError as error:
         messages.error(request, str(error))
-
     return redirect("admin_panel:return_request_list")

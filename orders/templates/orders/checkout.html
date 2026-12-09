@@ -803,7 +803,28 @@
         outline: 3px solid #e6b894;
         outline-offset: 3px;
     }
-
+    .co-payment-option:not(.unavailable) {
+    cursor: pointer;
+}
+.co-payment-option.unavailable {
+    cursor: not-allowed;
+}
+.co-wallet-error {
+    color: var(--danger);
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 6px;
+}
+.co-wallet-success {
+    color: #267342;
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 6px;
+}
+.co-payment-info .co-link {
+    display: inline-block;
+    margin-top: 8px;
+}
     /* ---------- Animations ---------- */
 
     @keyframes coFadeUp {
@@ -1262,73 +1283,104 @@
 
                 <div class="co-payment-list">
 
-                    <!-- Razorpay (coming soon) -->
-                    <div class="co-payment-option unavailable">
-                        <input type="radio" disabled aria-label="Razorpay unavailable">
+                    <!-- Razorpay -->
+                    <label class="co-payment-option">
+                        <input type="radio"
+                            name="payment_method"
+                            value="razorpay"
+                            form="placeOrderForm">
                         <div class="co-payment-info">
                             <div class="co-payment-title">Razorpay</div>
-                            <div class="co-payment-description">UPI, credit / debit cards, net banking</div>
+                            <div class="co-payment-description">
+                                UPI, credit / debit cards, net banking
+                            </div>
                         </div>
-                        <span class="co-payment-tag">Coming Soon</span>
-                    </div>
+                        <span class="co-payment-tag">
+                            <i class="fa-solid fa-credit-card"></i>
+                        </span>
+                    </label>
 
-                    <!-- Wallet (coming soon) -->
-                    <div class="co-payment-option unavailable">
-                        <input type="radio" disabled aria-label="Wallet unavailable">
-                        <div class="co-payment-info">
-                            <div class="co-payment-title">Wallet</div>
-                            <div class="co-payment-description">Pay using supported digital wallets</div>
-                        </div>
-                        <span class="co-payment-tag">Coming Soon</span>
-                    </div>
+                     <!-- Wallet -->
+                        <label class="co-payment-option {% if not can_pay_with_wallet %}unavailable{% endif %}">
+                            <input
+                                type="radio"
+                                name="payment_method"
+                                value="wallet"
+                                form="placeOrderForm"
+                                {% if not can_pay_with_wallet %}disabled{% endif %}
+                            >
+                            <div class="co-payment-info">
+                                <div class="co-payment-title">HerSteps Wallet</div>
+                                <div class="co-payment-description">
+                                    Available Balance: ₹{{ wallet_balance|floatformat:2 }}
+                                </div>
+                                {% if not can_pay_with_wallet %}
+                                    <div class="co-wallet-error">
+                                        Insufficient wallet balance.
+                                    </div>
+                                    <a href="{% url 'wallet:wallet' %}" class="co-link">
+                                        Add Money
+                                    </a>
+                                {% else %}
+                                    <div class="co-wallet-success">
+                                        Pay using your wallet balance.
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <span class="co-payment-tag">
+                                <i class="fa-solid fa-wallet"></i>
+                            </span>
+                        </label>
 
-                    <!-- Cash on Delivery (active) -->
-                    <div class="co-payment-option active">
-                        <input type="radio" checked aria-label="Cash on Delivery">
-                        <div class="co-payment-info">
-                            <div class="co-payment-title">Cash on Delivery</div>
-                            <div class="co-payment-description">Pay when your order arrives</div>
-                        </div>
-                        <span class="co-payment-tag">Pay at Door</span>
-                    </div>
-
-                </div>
-
-                <p class="co-secure">
-                    <i class="fa-solid fa-shield-halved"></i> Your order details are handled securely.
-                </p>
-
-            </section>
-
-            <!-- Place Order -->
-            <div>
-
-                {% if address_mode == 'saved' and not selected_address_id %}
-                <p class="co-pending-note">
-                    <i class="fa-solid fa-circle-exclamation"></i>
-                    Please select a delivery address.
-                </p>
-                {% elif address_mode == 'new' and not new_address_confirmed %}
-                <p class="co-pending-note">
-                    <i class="fa-solid fa-circle-exclamation"></i>
-                    Please confirm your new delivery address.
-                </p>
-                {% endif %}
-
-                <form method="POST" action="{% url 'orders:place_order' %}">
-                    {% csrf_token %}
-
-                    <button type="submit" class="co-order-btn">
-                        PLACE ORDER
-                    </button>
-                </form>
-
-                <a href="{% url 'cart:page' %}" class="co-continue">
-                    ← Back to Shopping Bag
-                </a>
-
-            </div>
-
+                    <!-- Cash on Delivery -->
+<label class="co-payment-option active">
+    <input type="radio"
+           name="payment_method"
+           value="cod"
+           form="placeOrderForm"
+           checked>
+    <div class="co-payment-info">
+        <div class="co-payment-title">Cash on Delivery</div>
+        <div class="co-payment-description">
+            Pay when your order arrives
+        </div>
+    </div>
+    <span class="co-payment-tag">Pay at Door</span>
+    <span class="co-payment-tag">Pay at Door</span>
+</label>
+</div>
+<p class="co-secure">
+    <i class="fa-solid fa-shield-halved"></i>
+    Your payment details are handled securely.
+</p>
+</section>
+<!-- Place Order -->
+<div>
+    {% if address_mode == 'saved' and not selected_address_id %}
+        <p class="co-pending-note">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            Please select a delivery address.
+        </p>
+    {% elif address_mode == 'new' and not new_address_confirmed %}
+        <p class="co-pending-note">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            Please confirm your new delivery address.
+        </p>
+    {% endif %}
+    <form method="POST"
+          action="{% url 'orders:place_order' %}"
+          id="placeOrderForm">
+        {% csrf_token %}
+        <button type="submit"
+                class="co-order-btn"
+                id="placeOrderBtn">
+            PLACE ORDER
+        </button>
+    </form>
+    <a href="{% url 'cart:page' %}" class="co-continue">
+        ← Back to Shopping Bag
+    </a>
+</div>
         </aside>
 
     </div>
@@ -1372,6 +1424,51 @@
             radio => radio.checked = false
         );
     }
+    document.addEventListener("DOMContentLoaded", function () {
+    const paymentOptions = document.querySelectorAll(
+        'input[name="payment_method"]'
+    );
+    const placeOrderBtn = document.getElementById("placeOrderBtn");
+    const placeOrderForm = document.getElementById("placeOrderForm");
+    paymentOptions.forEach(function (radio) {
+        radio.addEventListener("change", function () {
+            document.querySelectorAll(".co-payment-option").forEach(
+                function (option) {
+                    option.classList.remove("active");
+                }
+            );
+            this.closest(".co-payment-option").classList.add("active");
+            if (this.value === "wallet") {
+                    placeOrderBtn.textContent =
+                        "PAY ₹{{ total_amount|floatformat:2 }} USING WALLET";
+                } else if (this.value === "razorpay") {
+                    placeOrderBtn.textContent =
+                        "PAY ₹{{ total_amount|floatformat:2 }}";
+                } else {
+                    placeOrderBtn.textContent = "PLACE ORDER";
+                }
+        });
+    });
+    placeOrderForm.addEventListener("submit", function (event) {
+    if (placeOrderBtn.disabled) {
+        event.preventDefault();
+        return;
+    }
+    const formData = new FormData(placeOrderForm);
+    console.log("Selected payment method:", formData.get("payment_method"));
+    placeOrderBtn.disabled = true;
+    placeOrderBtn.textContent = "PROCESSING...";
+});
+    window.addEventListener("pageshow", function () {
+        placeOrderBtn.disabled = false;
+        const selected = document.querySelector(
+            'input[name="payment_method"]:checked'
+        );
+        if (selected) {
+            selected.dispatchEvent(new Event("change"));
+        }
+    });
+});
 </script>
 
 {% endblock %}

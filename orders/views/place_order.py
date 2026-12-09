@@ -9,8 +9,8 @@ from django.views.decorators.http import require_POST
 from admin_panel.models import ProductVariant
 from cart.models import Cart
 from my_accounts.models import Address
-from orders.models import Order, OrderItem,OrderStatusHistory
-
+from orders.models import Order, OrderItem,OrderStatusHistory,Payment
+from wallet.services import debit_wallet, WalletError
 
 class OrderValidationError(Exception):
     pass
@@ -22,7 +22,16 @@ def place_order(request):
 
     try:
         with transaction.atomic():
+            # VALIDATE PAYMENT METHOD
 
+            payment_method = request.POST.get(
+                "payment_method",
+            )
+            
+            if payment_method not in ("cod", "wallet","razorpay"):
+                raise OrderValidationError(
+                    "Please select a valid payment method."
+                )
             # Validate delivery address
             address_mode = request.session.get(
                 "checkout_address_mode", "saved"
@@ -194,7 +203,7 @@ def place_order(request):
                 discount=discount,
                 shipping_charge=shipping_charge,
                 total_amount=total_amount,
-                payment_method="cod",
+                payment_method=payment_method,
                 payment_status="pending",
                 order_status="pending",
             )
@@ -210,7 +219,28 @@ def place_order(request):
                 OrderItem(order=order, **data)
                 for data in order_items_data
             ])
+            # PROCESS WALLET PAYMENT
 
+            if payment_method == "wallet":
+
+                debit_wallet(
+                    user=request.user,
+                    amount=total_amount,
+                    order=order,
+                    description=f"Payment for order {order.order_number}"
+                )
+
+                order.payment_status = "paid"
+
+                order.save(
+                    update_fields=["payment_status", "updated_at"]
+                )
+            elif payment_method == "razorpay":
+                    Payment.objects.create(
+                        order=order,
+                        amount=total_amount,
+                        status="pending"
+                    )
             # Deduct stock
             for item in cart_items:
                 variant = variants[item.variant_id]
@@ -227,7 +257,7 @@ def place_order(request):
                 user=request.user
             ).delete()
 
-    except OrderValidationError as error:
+    except (OrderValidationError,WalletError) as error:
         messages.error(request, str(error))
         return redirect("orders:checkout")
 
@@ -241,8 +271,15 @@ def place_order(request):
     ]:
         request.session.pop(key, None)
 
-    messages.success(request, "Your order has been placed successfully!")
-
+    if order.payment_method == "razorpay":
+        return redirect(
+            "orders:razorpay_payment",
+            order_uuid=order.order_id
+        )
+    messages.success(
+        request,
+        "Your order has been placed successfully!"
+    )
     return redirect(
         "orders:order_success",
         order_uuid=order.order_id
@@ -251,13 +288,28 @@ def place_order(request):
 
 @login_required(login_url="login")
 def order_success(request, order_uuid):
-
     order = get_object_or_404(
         Order.objects.prefetch_related("items"),
         order_id=order_uuid,
         user=request.user
     )
-
+    if order.order_status == "cancelled":
+        return redirect(
+            "orders:order_detail",
+            order_uuid=order.order_id
+        )
+    if (
+        order.payment_method in ("razorpay", "wallet")
+        and order.payment_status != "paid"
+    ):
+        messages.error(
+            request,
+            "Payment has not been completed for this order."
+        )
+        return redirect(
+            "orders:order_detail",
+            order_uuid=order.order_id
+        )
     return render(
         request,
         "orders/order_success.html",

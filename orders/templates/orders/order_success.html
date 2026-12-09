@@ -600,14 +600,30 @@
             </svg>
         </div>
 
-        <p class="os-eyebrow">ORDER CONFIRMED</p>
-
-        <h1 class="os-title">Thank You for Your Order!</h1>
-
-        <p class="os-lead">Your order has been placed successfully.</p>
+       {% if order.payment_status == "paid" %}
+    <p class="os-eyebrow">PAYMENT SUCCESSFUL</p>
+{% else %}
+    <p class="os-eyebrow">ORDER CONFIRMED</p>
+{% endif %}
+<h1 class="os-title">Thank You for Your Order!</h1>
+<p class="os-lead">
+    {% if order.payment_status == "paid" %}
+        Your payment has been received and your order has been placed successfully.
+    {% else %}
+        Your order has been placed successfully. Pay when your order arrives.
+    {% endif %}
+</p>
 
         <div class="os-receipt">
-
+            <div class="os-row">
+                <span class="os-label">
+                    <i class="fa-solid fa-wallet"></i>
+                    Payment Status
+                </span>
+                <span class="os-value">
+                    {{ order.get_payment_status_display }}
+                </span>
+            </div>
             <div class="os-row">
                 <span class="os-label">
                     <i aria-hidden="true">
@@ -645,7 +661,9 @@
                     </i>
                     Payment
                 </span>
-                <span class="os-value">Cash on Delivery</span>
+                <span class="os-value">
+    {{ order.get_payment_method_display }}
+</span>
             </div>
 
             <div class="os-row">
@@ -665,8 +683,10 @@
         <div class="os-actions">
 
             <!-- View Orders -->
-            <a href="{% url 'orders:order_list' %}" class="os-btn os-btn-primary">
-                View Orders <span aria-hidden="true">→</span>
+            <a href="{% url 'orders:order_detail' order.order_id %}"
+            class="os-btn os-btn-primary">
+                View Order Details
+                <span aria-hidden="true">→</span>
             </a>
 
             <!-- Continue Shopping -->

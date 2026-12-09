@@ -229,32 +229,33 @@ def admin_update_order_status(request, order_uuid):
 @admin_required
 @require_POST
 def admin_cancel_order(request, order_uuid):
-
     order = get_object_or_404(
         Order,
         order_id=order_uuid
     )
-
     reason = request.POST.get(
         "cancellation_reason", ""
     ).strip()
-
     try:
-        cancel_order_items(
+        cancelled_order = cancel_order_items(
             order_id=order.pk,
             reason=reason,
             cancelled_by=request.user
-)
-
-        messages.success(
-            request,
-            "Order cancelled successfully. "
-            "Stock has been restored."
         )
-
+        if cancelled_order.refunded_amount > 0:
+            messages.success(
+                request,
+                f"Order cancelled successfully. "
+                f"₹{cancelled_order.refunded_amount:.2f} "
+                f"has been credited to the customer's wallet."
+            )
+        else:
+            messages.success(
+                request,
+                "Order cancelled successfully. "
+            )
     except OrderCancellationError as error:
         messages.error(request, str(error))
-
     return redirect(
         "admin_panel:order_detail",
         order_uuid=order_uuid
@@ -264,32 +265,34 @@ def admin_cancel_order(request, order_uuid):
 @admin_required
 @require_POST
 def admin_cancel_order_item(request, order_uuid, item_id):
-
     order = get_object_or_404(
         Order,
         order_id=order_uuid
     )
-
     reason = request.POST.get(
         "cancellation_reason", ""
     ).strip()
-
     try:
-        cancel_order_items(
+        cancelled_order = cancel_order_items(
             order_id=order.pk,
             item_id=item_id,
             reason=reason,
             cancelled_by=request.user
         )
-
-        messages.success(
-            request,
-            "Product cancelled successfully. Stock has been restored."
-        )
-
+        if cancelled_order.refunded_amount > 0:
+            messages.success(
+                request,
+                f"Product cancelled successfully. "
+                f"₹{cancelled_order.refunded_amount:.2f} "
+                f"has been credited to the customer's wallet."
+            )
+        else:
+            messages.success(
+                request,
+                "Product cancelled successfully. "
+            )
     except OrderCancellationError as error:
         messages.error(request, str(error))
-
     return redirect(
         "admin_panel:order_detail",
         order_uuid=order_uuid

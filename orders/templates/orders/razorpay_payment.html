@@ -1,0 +1,300 @@
+
+{% extends "accounts/base.html" %}
+{% block title %}Secure Payment | HerSteps{% endblock %}
+{% block content %}
+<style>
+    .rp-wrap {
+        max-width: 620px;
+        margin: 35px auto 60px;
+        padding: 16px;
+    }
+    .rp-card {
+        padding: 42px 32px;
+        text-align: center;
+        background: rgba(255, 248, 244, .95);
+        border: 1px solid #fff;
+        border-radius: 40px 60px 40px 60px;
+        box-shadow: 0 25px 60px -25px rgba(70, 42, 25, .35);
+    }
+    .rp-icon {
+        display: grid;
+        place-items: center;
+        width: 100px;
+        height: 100px;
+        margin: 0 auto 24px;
+        border-radius: 50%;
+        background: var(--peach);
+        color: var(--brown);
+        font-size: 42px;
+    }
+    .rp-eyebrow {
+        color: var(--brown);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 2px;
+    }
+    .rp-title {
+        font-family: var(--font-serif);
+        color: var(--brown);
+        font-size: clamp(30px, 5vw, 42px);
+        margin: 12px 0;
+    }
+    .rp-description {
+        color: var(--body-soft);
+        line-height: 1.7;
+        font-size: 14px;
+    }
+    .rp-receipt {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 8px 22px;
+        margin: 28px 0;
+    }
+    .rp-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        padding: 18px 0;
+        border-bottom: 1px dashed #ecd9cc;
+        font-size: 14px;
+        color: var(--body-soft);
+    }
+    .rp-row:last-child {
+        border-bottom: 0;
+    }
+    .rp-row strong {
+        color: var(--brown);
+    }
+    .rp-amount {
+        font-size: 28px;
+        font-family: var(--font-serif);
+    }
+    .rp-pay-btn {
+        width: 100%;
+        min-height: 54px;
+        padding: 15px;
+        border: 0;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #c9652a, var(--brown));
+        color: #fff;
+        font-weight: 700;
+        letter-spacing: 1px;
+        cursor: pointer;
+    }
+    .rp-pay-btn:disabled {
+        opacity: .6;
+        cursor: not-allowed;
+    }
+    .rp-secure {
+        margin: 18px 0;
+        color: var(--muted);
+        font-size: 12px;
+    }
+    .rp-secure i {
+        color: #228b5b;
+    }
+    .rp-back {
+        color: var(--brown);
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .rp-message {
+        margin: 0 0 18px;
+        padding: 14px;
+        background: #fff0e5;
+        border: 1px solid #ecd9cc;
+        border-radius: 14px;
+        color: var(--brown);
+        font-size: 14px;
+        line-height: 1.6;
+    }
+    .rp-message[hidden] {
+        display: none;
+    }
+    @media (max-width: 600px) {
+        .rp-card {
+            padding: 30px 20px;
+        }
+    }
+</style>
+<div class="rp-wrap">
+    <div class="rp-card">
+        <div class="rp-icon">
+            <i class="fa-solid fa-credit-card"></i>
+        </div>
+        <p class="rp-eyebrow">SECURE ONLINE PAYMENT</p>
+        <h1 class="rp-title">Complete Your Payment</h1>
+        <p class="rp-description">
+            You're just one step away from your favourite footwear.
+        </p>
+        <div class="rp-receipt">
+            <div class="rp-row">
+                <span>Order ID</span>
+                <strong>{{ order.order_number }}</strong>
+            </div>
+            <div class="rp-row">
+                <span>Payment Method</span>
+                <strong>Razorpay</strong>
+            </div>
+            <div class="rp-row">
+                <span>Amount Payable</span>
+                <strong class="rp-amount">
+                    ₹{{ order.total_amount|floatformat:2 }}
+                </strong>
+            </div>
+        </div>
+        <div id="paymentMessage"
+             class="rp-message"
+             role="status"
+             aria-live="polite"
+             hidden>
+        </div>
+        <button type="button"
+                id="razorpayPayBtn"
+                class="rp-pay-btn">
+            PAY ₹{{ order.total_amount|floatformat:2 }}
+        </button>
+        <p class="rp-secure">
+            <i class="fa-solid fa-shield-halved"></i>
+            Secure payments powered by Razorpay
+        </p>
+        <a href="{% url 'orders:order_list' %}" class="rp-back">
+            Back to My Orders
+        </a>
+    </div>
+</div>
+<!-- Hidden form for backend payment verification -->
+<form id="razorpayVerifyForm"
+      method="POST"
+      action="{% url 'orders:verify_razorpay_payment' order.order_id %}"
+      hidden>
+    {% csrf_token %}
+    <input type="hidden"
+           name="razorpay_order_id"
+           id="razorpayOrderId">
+    <input type="hidden"
+           name="razorpay_payment_id"
+           id="razorpayPaymentId">
+    <input type="hidden"
+           name="razorpay_signature"
+           id="razorpaySignature">
+</form>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const payBtn = document.getElementById("razorpayPayBtn");
+        const verifyForm = document.getElementById("razorpayVerifyForm");
+        const paymentMessage = document.getElementById("paymentMessage");
+        const csrfToken = verifyForm.querySelector(
+            '[name="csrfmiddlewaretoken"]'
+        ).value;
+        const originalButtonText = payBtn.textContent.trim();
+        const createOrderUrl =
+            "{% url 'orders:create_razorpay_order' order.order_id %}";
+        const failureUrl =
+            "{% url 'orders:payment_failure' order.order_id %}";
+        let verificationStarted = false;
+        function showMessage(message) {
+            paymentMessage.textContent = message;
+            paymentMessage.hidden = false;
+        }
+        function resetButton() {
+            payBtn.disabled = false;
+            payBtn.textContent = originalButtonText;
+        }
+        payBtn.addEventListener("click", async function () {
+            if (payBtn.disabled) {
+                return;
+            }
+            if (typeof Razorpay === "undefined") {
+                showMessage("Unable to load Razorpay. Please refresh the page.");
+                return;
+            }
+            payBtn.disabled = true;
+            payBtn.textContent = "INITIALISING PAYMENT...";
+            paymentMessage.hidden = true;
+            try {
+                const response = await fetch(createOrderUrl, {
+                    method: "POST",
+                    headers: {
+                        "X-CSRFToken": csrfToken,
+                        "Accept": "application/json"
+                    },
+                    credentials: "same-origin"
+                });
+                const data = await response.json();
+                if (response.ok && data.already_paid) {
+                window.location.replace(
+                    "{% url 'orders:order_success' order.order_id %}"
+                );
+                return;
+            }
+                
+                if (!response.ok || !data.success) {
+                    showMessage(
+                        data.message || "Unable to initialise payment."
+                    );
+                    if (response.status === 409 || response.status >= 500) {
+                        payBtn.textContent = "PAYMENT STATUS UNCONFIRMED";
+                        return;
+                    }
+                    resetButton();
+                    return;
+                }
+                const options = {
+                    key: data.key,
+                    amount: data.amount,
+                    currency: data.currency,
+                    name: "HerSteps",
+                    description: "Payment for " + data.order_number,
+                    order_id: data.razorpay_order_id,
+                    prefill: {
+                        name: data.name,
+                        email: data.email,
+                        contact: data.phone
+                    },
+                    theme: {
+                        color: "#99420a"
+                    },
+                    retry: {
+                        enabled: false
+                    },
+                    handler: function (response) {
+                        verificationStarted = true;
+                        payBtn.textContent = "VERIFYING PAYMENT...";
+                        document.getElementById("razorpayOrderId").value =
+                            response.razorpay_order_id;
+                        document.getElementById("razorpayPaymentId").value =
+                            response.razorpay_payment_id;
+                        document.getElementById("razorpaySignature").value =
+                            response.razorpay_signature;
+                        verifyForm.submit();
+                    },
+                    modal: {
+                        ondismiss: function () {
+                            if (!verificationStarted) {
+                                window.location.replace(failureUrl);
+                            }
+                        }
+                    }
+                };
+                const razorpay = new Razorpay(options);
+                razorpay.on("payment.failed", function () {
+                    if (!verificationStarted) {
+                        window.location.replace(failureUrl);
+                    }
+                });
+                payBtn.textContent = "PAYMENT IN PROGRESS...";
+                razorpay.open();
+            } catch (error) {
+                showMessage(
+                    "Unable to confirm payment initialisation. Please check your order status before trying again."
+                );
+                payBtn.textContent = "PAYMENT STATUS UNCONFIRMED";
+            }
+        });
+    });
+</script>
+{% endblock %}

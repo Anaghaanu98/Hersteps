@@ -10,6 +10,9 @@ from django.db.models import Q,Prefetch
 from django.db.models import Q, Value, CharField
 from django.db.models.functions import Concat, Cast, LPad, Greatest, Length
 from django.db.models import Count
+from django.db.models import Sum
+from wallet.models import WalletTransaction
+from decimal import Decimal
 
 @login_required(login_url="login")
 def order_list(request):
@@ -87,6 +90,7 @@ def order_detail(request, order_uuid):
         .prefetch_related(
             "items__product__images",
             "items__return_request",
+            "items__wallet_transactions",
             Prefetch(
         "status_history",
         queryset=OrderStatusHistory.objects.order_by(
@@ -130,6 +134,31 @@ def order_detail(request, order_uuid):
         ):
             cancelled_by_admin = True
 
+
+    # Calculate cancellation and return refunds
+    order_refund_amount = Decimal("0.00")
+    for item in order.items.all():
+        # Cancellation refund
+        item.refund_amount = sum(
+            (
+                txn.amount
+                for txn in item.wallet_transactions.all()
+                if txn.purpose == "cancellation_refund"
+                and txn.transaction_type == "credit"
+            ),
+            Decimal("0.00")
+        )
+        # Return refund
+        item.return_refund_amount = sum(
+            (
+                txn.amount
+                for txn in item.wallet_transactions.all()
+                if txn.purpose == "return_refund"
+                and txn.transaction_type == "credit"
+            ),
+            Decimal("0.00")
+        )
+        order_refund_amount += item.refund_amount
     return render(
         request,
         "orders/order_detail.html",
@@ -138,6 +167,7 @@ def order_detail(request, order_uuid):
             "can_cancel": can_cancel,
             "cancelled_by_admin": cancelled_by_admin,
             "has_cancelled_items": has_cancelled_items,
+            "order_refund_amount": order_refund_amount,
         }
     )
 
@@ -146,32 +176,34 @@ def order_detail(request, order_uuid):
 @login_required(login_url="login")
 @require_POST
 def cancel_order(request, order_uuid):
-
     order = get_object_or_404(
         Order,
         order_id=order_uuid,
         user=request.user
     )
-
     reason = request.POST.get(
         "cancellation_reason", ""
     ).strip()
-
     try:
-        cancel_order_items(
+        cancelled_order = cancel_order_items(
             order_id=order.pk,
             reason=reason,
             cancelled_by=request.user
         )
-
-        messages.success(
-            request,
-            "Your order has been cancelled successfully."
-        )
-
+        if cancelled_order.refunded_amount > 0:
+            messages.success(
+                request,
+                f"Your order has been cancelled successfully. "
+                f"₹{cancelled_order.refunded_amount:.2f} "
+                f"has been credited to your wallet."
+            )
+        else:
+            messages.success(
+                request,
+                "Your order has been cancelled successfully."
+            )
     except OrderCancellationError as error:
         messages.error(request, str(error))
-
     return redirect(
         "orders:order_detail",
         order_uuid=order_uuid
@@ -181,33 +213,35 @@ def cancel_order(request, order_uuid):
 @login_required(login_url="login")
 @require_POST
 def cancel_order_item(request, order_uuid, item_id):
-
     order = get_object_or_404(
         Order,
         order_id=order_uuid,
         user=request.user
     )
-
     reason = request.POST.get(
         "cancellation_reason", ""
     ).strip()
-
     try:
-        cancel_order_items(
+        cancelled_order = cancel_order_items(
             order_id=order.pk,
             item_id=item_id,
             reason=reason,
             cancelled_by=request.user
         )
-
-        messages.success(
-            request,
-            "Product cancelled successfully."
-        )
-
+        if cancelled_order.refunded_amount > 0:
+            messages.success(
+                request,
+                f"Product cancelled successfully. "
+                f"₹{cancelled_order.refunded_amount:.2f} "
+                f"has been credited to your wallet."
+            )
+        else:
+            messages.success(
+                request,
+                "Product cancelled successfully."
+            )
     except OrderCancellationError as error:
         messages.error(request, str(error))
-
     return redirect(
         "orders:order_detail",
         order_uuid=order_uuid
@@ -235,9 +269,10 @@ def request_return(request, order_uuid, item_id):
 
         messages.success(
             request,
-            "Your return request has been submitted successfully."
+            "Your return request has been submitted successfully. "
+            "The refund will be credited to your wallet once "
+            "the return request is approved."
         )
-
     except ReturnRequestError as error:
         messages.error(request, str(error))
 
