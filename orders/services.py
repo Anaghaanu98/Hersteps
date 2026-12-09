@@ -22,7 +22,13 @@ def cancel_order_items(order_id, item_id=None, reason="",cancelled_by=None):
     
     order = Order.objects.select_for_update().get(pk=order_id)
     previous_total = order.total_amount
-   
+    if (
+        order.payment_method == "razorpay"
+        and order.payment_status != "paid"
+    ):
+        raise OrderCancellationError(
+            "Payment status must be resolved before cancelling this order."
+        )
     if order.order_status != "pending":
         raise OrderCancellationError(
             "This order can no longer be cancelled."

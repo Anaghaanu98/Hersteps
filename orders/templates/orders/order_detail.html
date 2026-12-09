@@ -549,6 +549,36 @@
     line-height: 1.6;
     overflow-wrap: anywhere;
 }
+.od-payment-pending {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px;
+    margin: 16px 0;
+    background: #fff3e0;
+    border: 1px solid #f2d5a8;
+    border-radius: 14px;
+    color: #995c16;
+    font-size: 14px;
+}
+.od-payment-pending i {
+    font-size: 20px;
+    margin-top: 2px;
+}
+.od-payment-pending p {
+    margin: 6px 0 14px;
+    line-height: 1.6;
+}
+.od-retry-btn {
+    display: inline-flex;
+    padding: 10px 20px;
+    background: #99420a;
+    color: #fff;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
 .od-refund-message {
     display: flex;
     align-items: flex-start;
@@ -979,6 +1009,33 @@
 
             {% endfor %}
         </div>
+        {% if order.payment_method == "razorpay" and order.payment_status != "paid" and order.order_status == "pending" %}
+    <div class="od-payment-pending">
+        <i class="fa-solid fa-circle-info"></i>
+        <div>
+            {% if order.payment_status == "failed" %}
+                <strong>Payment Failed</strong>
+                <p>
+                    Your payment could not be completed.
+                    Retry payment to confirm your order.
+                </p>
+            {% else %}
+                <strong>Payment Pending</strong>
+                <p>
+                    Your order is awaiting payment confirmation.
+                </p>
+            {% endif %}
+            <a href="{% url 'orders:payment_failure' order.order_id %}"
+               class="od-retry-btn">
+                {% if order.payment_status == "failed" %}
+                    Retry Payment
+                {% else %}
+                    Check Payment Status
+                {% endif %}
+            </a>
+        </div>
+    </div>
+{% endif %}
         {% if order.order_status == "cancelled" and order_refund_amount > 0 %}
 <div class="od-refund-message">
     <i class="fa-solid fa-circle-check"></i>

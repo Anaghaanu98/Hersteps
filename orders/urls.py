@@ -1,6 +1,6 @@
 
 from django.urls import path
-from orders.views import checkout,place_order,user_orders,invoice
+from orders.views import checkout,place_order,user_orders,invoice,payment
 
 app_name = "orders"
 
@@ -19,4 +19,30 @@ urlpatterns = [
 
     path("my-orders/<uuid:order_id>/purchase-order/",invoice.download_purchase_order,name="download_purchase_order"),
 
+
+    path(
+    "payment/<uuid:order_uuid>/",
+    payment.razorpay_payment,
+    name="razorpay_payment"
+),
+path(
+    "payment/<uuid:order_uuid>/create/",
+    payment.create_razorpay_order,
+    name="create_razorpay_order"
+),
+path(
+    "payment/<uuid:order_uuid>/verify/",
+    payment.verify_razorpay_payment,
+    name="verify_razorpay_payment"
+),
+path(
+    "payment/<uuid:order_uuid>/failure/",
+    payment.payment_failure,
+    name="payment_failure"
+),
+path(
+    "payment/<uuid:order_uuid>/check-status/",
+    payment.check_payment_status,
+    name="check_payment_status"
+),
 ]

@@ -1283,15 +1283,22 @@
 
                 <div class="co-payment-list">
 
-                    <!-- Razorpay (coming soon) -->
-                    <div class="co-payment-option unavailable">
-                        <input type="radio" disabled aria-label="Razorpay unavailable">
+                    <!-- Razorpay -->
+                    <label class="co-payment-option">
+                        <input type="radio"
+                            name="payment_method"
+                            value="razorpay"
+                            form="placeOrderForm">
                         <div class="co-payment-info">
                             <div class="co-payment-title">Razorpay</div>
-                            <div class="co-payment-description">UPI, credit / debit cards, net banking</div>
+                            <div class="co-payment-description">
+                                UPI, credit / debit cards, net banking
+                            </div>
                         </div>
-                        <span class="co-payment-tag">Coming Soon</span>
-                    </div>
+                        <span class="co-payment-tag">
+                            <i class="fa-solid fa-credit-card"></i>
+                        </span>
+                    </label>
 
                      <!-- Wallet -->
                         <label class="co-payment-option {% if not can_pay_with_wallet %}unavailable{% endif %}">
@@ -1432,11 +1439,14 @@
             );
             this.closest(".co-payment-option").classList.add("active");
             if (this.value === "wallet") {
-                placeOrderBtn.textContent =
-                    "PAY ₹{{ total_amount|floatformat:2 }} USING WALLET";
-            } else {
-                placeOrderBtn.textContent = "PLACE ORDER";
-            }
+                    placeOrderBtn.textContent =
+                        "PAY ₹{{ total_amount|floatformat:2 }} USING WALLET";
+                } else if (this.value === "razorpay") {
+                    placeOrderBtn.textContent =
+                        "PAY ₹{{ total_amount|floatformat:2 }}";
+                } else {
+                    placeOrderBtn.textContent = "PLACE ORDER";
+                }
         });
     });
     placeOrderForm.addEventListener("submit", function (event) {
