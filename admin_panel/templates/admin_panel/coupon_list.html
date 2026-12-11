@@ -1,0 +1,608 @@
+
+{% extends "admin_panel/admin_base.html" %}
+{% block title %}Coupons{% endblock %}
+{% block nav_active %}coupons{% endblock %}
+{% block breadcrumb %}Coupons{% endblock %}
+{% block extra_css %}
+<style>
+    .cp-page {
+        width: 100%;
+    }
+    .cp-summary {
+        max-width: 280px;
+        margin-bottom: 24px;
+    }
+    .cp-filters {
+        display: grid;
+        grid-template-columns: minmax(180px, 2fr) 1fr 1fr auto;
+        gap: 14px;
+        align-items: center;
+        margin-bottom: 24px;
+    }
+    .cp-search {
+        position: relative;
+    }
+    .cp-search .icon {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--soft);
+        pointer-events: none;
+    }
+    .cp-search input {
+        padding-left: 44px;
+    }
+    .cp-clear {
+        color: var(--primary);
+        font-size: 14px;
+        font-weight: 600;
+        padding: 12px;
+    }
+    .cp-clear:hover {
+        text-decoration: underline;
+    }
+    .cp-table {
+        min-width: 1000px;
+    }
+    .cp-table tbody td {
+        padding: 18px 14px;
+    }
+    .cp-code-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .cp-code {
+        color: var(--primary);
+        background: var(--tint);
+        border: 1px dashed var(--primary-soft);
+        border-radius: 8px;
+        padding: 7px 10px;
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .cp-copy {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        padding: 6px;
+    }
+    .cp-copy:hover {
+        color: var(--primary);
+    }
+    .cp-copy .icon {
+        width: 16px;
+        height: 16px;
+    }
+    .cp-discount {
+        font-weight: 700;
+        font-size: 16px;
+    }
+    .cp-small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 5px;
+    }
+    .cp-status {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    .cp-switch {
+        position: relative;
+        display: inline-block;
+        width: 42px;
+        height: 24px;
+        border: 0;
+        border-radius: 30px;
+        background: #c5c8d9;
+        cursor: pointer;
+        transition: background .2s ease;
+    }
+    .cp-switch::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        background: #fff;
+        border-radius: 50%;
+        box-shadow: 0 2px 5px rgba(0,0,0,.15);
+        transition: transform .2s ease;
+    }
+    .cp-switch.is-on {
+        background: var(--primary);
+    }
+    .cp-switch.is-on::after {
+        transform: translateX(18px);
+    }
+    .cp-switch:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
+    .cp-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .cp-action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--tint);
+        color: var(--primary);
+        cursor: pointer;
+        transition: background .2s ease;
+    }
+    .cp-action .icon {
+        width: 17px;
+        height: 17px;
+    }
+    .cp-action:hover {
+        background: var(--tint-2);
+    }
+    .cp-action.delete {
+        background: #fff1f2;
+        color: #dc2626;
+        border-color: #fecdd3;
+    }
+    .cp-action.delete:hover {
+        background: #ffe4e6;
+    }
+    .cp-empty {
+        text-align: center;
+        padding: 50px 20px !important;
+        color: var(--muted);
+    }
+    .cp-empty .icon {
+        width: 38px;
+        height: 38px;
+        color: var(--soft);
+    }
+    .cp-empty h3 {
+        color: var(--ink);
+        margin: 12px 0 6px;
+    }
+    .cp-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 15px;
+        padding-top: 24px;
+        color: var(--muted);
+        font-size: 13px;
+    }
+    .cp-pagination-links {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .cp-pagination-links a,
+    .cp-pagination-links .cp-disabled {
+        padding: 10px 14px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--card);
+    }
+    .cp-pagination-links a:hover {
+        color: var(--primary);
+        background: var(--tint);
+    }
+    .cp-disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+    .cp-page-number {
+        color: var(--primary);
+        background: var(--tint);
+        padding: 10px 14px;
+        border-radius: 9px;
+        font-weight: 600;
+    }
+    /* Custom confirmation popup */
+    .cp-dialog {
+        width: min(440px, calc(100% - 32px));
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 30px;
+        background: var(--card);
+        color: var(--ink);
+        box-shadow: 0 25px 70px rgba(15,18,36,.25);
+    }
+    .cp-dialog::backdrop {
+        background: rgba(15,18,36,.55);
+        backdrop-filter: blur(5px);
+    }
+    .cp-dialog-icon {
+        display: grid;
+        place-items: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: var(--tint);
+        color: var(--primary);
+        margin-bottom: 18px;
+    }
+    .cp-dialog-icon.danger {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+    .cp-dialog-icon .icon {
+        width: 28px;
+        height: 28px;
+    }
+    .cp-dialog h2 {
+        font-family: var(--heading);
+        font-size: 22px;
+        margin: 0 0 12px;
+    }
+    .cp-dialog p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.7;
+        margin: 0 0 24px;
+    }
+    .cp-dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+    }
+    .cp-danger-btn {
+        background: #dc2626;
+        color: #fff;
+    }
+    .cp-danger-btn:hover {
+        background: #b91c1c;
+    }
+    @media (max-width: 1000px) {
+        .cp-filters {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+    @media (max-width: 600px) {
+        .cp-filters {
+            grid-template-columns: 1fr;
+        }
+        .cp-summary {
+            max-width: 100%;
+        }
+        .cp-pagination {
+            justify-content: center;
+        }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cp-page">
+    <header class="page-head">
+        <div>
+            <p class="page-eyebrow">Sales Management</p>
+            <h1 class="page-title">Coupons</h1>
+            <p class="page-subtitle">
+                Manage discount codes and promotional redemption rules.
+            </p>
+        </div>
+        <div class="page-actions">
+            <a href="{% url 'admin_panel:add_coupon' %}" class="btn btn-primary">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <path d="M12 5v14M5 12h14"/>
+                </svg>
+                Add Coupon
+            </a>
+        </div>
+    </header>
+    <!-- Total coupon count -->
+    <section class="card stat-card cp-summary">
+        <div>
+            <p class="stat-label">Total Coupons</p>
+            <p class="stat-value">{{ total_coupons }}</p>
+        </div>
+        <div class="icon-badge">
+            <svg class="icon">
+                <use href="#i-coupons"/>
+            </svg>
+        </div>
+    </section>
+    <section class="card">
+        <!-- Search and filters -->
+        <form method="GET" action="{% url 'admin_panel:coupon_list' %}" class="cp-filters">
+            <div class="cp-search">
+                <svg class="icon">
+                    <use href="#i-search"/>
+                </svg>
+                <input type="search"
+                       name="q"
+                       class="form-input"
+                       value="{{ search_query }}"
+                       placeholder="Search coupon code..."
+                       aria-label="Search coupon code">
+            </div>
+            <select name="status"
+                    class="form-input"
+                    aria-label="Coupon status"
+                    onchange="this.form.requestSubmit()">
+                <option value="">All Statuses</option>
+                <option value="active" {% if status_filter == "active" %}selected{% endif %}>Active</option>
+                <option value="disabled" {% if status_filter == "disabled" %}selected{% endif %}>Disabled</option>
+                <option value="expired" {% if status_filter == "expired" %}selected{% endif %}>Expired</option>
+                <option value="upcoming" {% if status_filter == "upcoming" %}selected{% endif %}>Upcoming</option>
+                <option value="exhausted" {% if status_filter == "exhausted" %}selected{% endif %}>Exhausted</option>
+            </select>
+            <select name="discount_type"
+                    class="form-input"
+                    aria-label="Discount type"
+                    onchange="this.form.requestSubmit()">
+                <option value="">All Discounts</option>
+                <option value="percentage" {% if discount_type == "percentage" %}selected{% endif %}>Percentage</option>
+                <option value="fixed" {% if discount_type == "fixed" %}selected{% endif %}>Flat Amount</option>
+            </select>
+            <a href="{% url 'admin_panel:coupon_list' %}" class="cp-clear">
+                Clear
+            </a>
+            <button type="submit" hidden>Search</button>
+        </form>
+        <!-- Coupon table -->
+        <div class="table-wrap">
+            <table class="data-table cp-table">
+                <thead>
+                    <tr>
+                        <th>Coupon Code</th>
+                        <th>Discount</th>
+                        <th>Min. Order</th>
+                        <th>Validity</th>
+                        <th>Used / Limit</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for coupon in page_obj %}
+                    <tr>
+                        <td>
+                            <div class="cp-code-wrap">
+                                <span class="cp-code">{{ coupon.coupon_code }}</span>
+                                <button type="button"
+                                        class="cp-copy"
+                                        data-copy="{{ coupon.coupon_code }}"
+                                        title="Copy coupon code"
+                                        aria-label="Copy {{ coupon.coupon_code }}">
+                                    <svg class="icon" viewBox="0 0 24 24">
+                                        <rect x="8" y="8" width="12" height="12" rx="2"/>
+                                        <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                        <td>
+                            {% if coupon.discount_type == "percentage" %}
+                                <span class="cp-discount">
+                                    {{ coupon.discount_value|floatformat:"-2" }}%
+                                </span>
+                                {% if coupon.maximum_discount_amount %}
+                                <span class="cp-small">
+                                    Up to ₹{{ coupon.maximum_discount_amount|floatformat:2 }}
+                                </span>
+                                {% endif %}
+                            {% else %}
+                                <span class="cp-discount">
+                                    ₹{{ coupon.discount_value|floatformat:2 }}
+                                </span>
+                                <span class="cp-small">First order only</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                           
+                            {% if coupon.discount_type == "fixed" %}
+                                <span class="cell-strong">No minimum</span>
+                                <span class="cp-small">First order only</span>
+                            {% else %}
+                                ₹{{ coupon.minimum_order_amount|floatformat:2 }}
+                            {% endif %}
+                        
+                    </td>
+                        <td>
+                            <span class="cell-strong">
+                                {{ coupon.start_date|date:"d M Y" }}
+                            </span>
+                            <span class="cp-small">
+                                To {{ coupon.end_date|date:"d M Y" }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="cell-strong">
+                                {{ coupon.confirmed_count }} / {{ coupon.coupon_usage_limit }}
+                            </span>
+                            {% if coupon.allocated_count > coupon.confirmed_count %}
+                            <span class="cp-small">
+                                {{ coupon.allocated_count }} allocated
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="cp-status">
+                                <button type="button"
+                                        class="cp-switch {% if coupon.is_active %}is-on{% endif %}"
+                                        role="switch"
+                                        aria-checked="{% if coupon.is_active %}true{% else %}false{% endif %}"
+                                        aria-label="Toggle {{ coupon.coupon_code }}"
+                                        data-confirm="toggle"
+                                        data-code="{{ coupon.coupon_code }}"
+                                        data-enabled="{% if coupon.is_active %}true{% else %}false{% endif %}"
+                                        data-url="{% url 'admin_panel:toggle_coupon_status' coupon.pk %}"
+                                        {% if coupon.display_status == "Expired" %}disabled{% endif %}>
+                                </button>
+                                <span class="pill
+                                    {% if coupon.display_status == 'Active' %}pill-success
+                                    {% elif coupon.display_status == 'Expired' %}pill-danger
+                                    {% elif coupon.display_status == 'Upcoming' or coupon.display_status == 'Exhausted' %}pill-warn
+                                    {% else %}pill-muted{% endif %}">
+                                    {{ coupon.display_status }}
+                                </span>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="cp-actions">
+                                <a href="{% url 'admin_panel:edit_coupon' coupon.pk %}"
+                                   class="cp-action"
+                                   title="Edit coupon"
+                                   aria-label="Edit {{ coupon.coupon_code }}">
+                                    <svg class="icon" viewBox="0 0 24 24">
+                                        <path d="m16 3 5 5-13 13H3v-5L16 3zM13 6l5 5"/>
+                                    </svg>
+                                </a>
+                                <button type="button"
+                                        class="cp-action delete"
+                                        title="Delete coupon"
+                                        aria-label="Delete {{ coupon.coupon_code }}"
+                                        data-confirm="delete"
+                                        data-code="{{ coupon.coupon_code }}"
+                                        data-url="{% url 'admin_panel:delete_coupon' coupon.pk %}">
+                                    <svg class="icon" viewBox="0 0 24 24">
+                                        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="cp-empty">
+                            <svg class="icon">
+                                <use href="#i-coupons"/>
+                            </svg>
+                            <h3>No coupons found</h3>
+                            <p>Create a coupon or try changing your filters.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <!-- Pagination -->
+        <div class="cp-pagination">
+            <span>
+                Showing {{ page_obj.start_index }}–{{ page_obj.end_index }}
+                of {{ page_obj.paginator.count }} coupons
+            </span>
+            <div class="cp-pagination-links">
+                {% if page_obj.has_previous %}
+                <a href="?q={{ search_query|urlencode }}&amp;status={{ status_filter|urlencode }}&amp;discount_type={{ discount_type|urlencode }}&amp;page={{ page_obj.previous_page_number }}">
+                    ← Previous
+                </a>
+                {% else %}
+                <span class="cp-disabled">← Previous</span>
+                {% endif %}
+                <span class="cp-page-number">
+                    {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                </span>
+                {% if page_obj.has_next %}
+                <a href="?q={{ search_query|urlencode }}&amp;status={{ status_filter|urlencode }}&amp;discount_type={{ discount_type|urlencode }}&amp;page={{ page_obj.next_page_number }}">
+                    Next →
+                </a>
+                {% else %}
+                <span class="cp-disabled">Next →</span>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+</div>
+<!-- Custom confirmation popup -->
+<dialog class="cp-dialog" id="couponDialog" aria-labelledby="couponDialogTitle">
+    <div class="cp-dialog-icon" id="couponDialogIcon">
+        <svg class="icon">
+            <use href="#i-coupons"/>
+        </svg>
+    </div>
+    <h2 id="couponDialogTitle">Confirm Action</h2>
+    <p id="couponDialogMessage"></p>
+    <form method="POST" id="couponActionForm">
+        {% csrf_token %}
+        <div class="cp-dialog-actions">
+            <button type="button" class="btn btn-ghost" id="couponDialogCancel">
+                Cancel
+            </button>
+            <button type="submit" class="btn btn-primary" id="couponDialogConfirm">
+                Confirm
+            </button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const dialog = document.getElementById("couponDialog");
+    const dialogTitle = document.getElementById("couponDialogTitle");
+    const dialogMessage = document.getElementById("couponDialogMessage");
+    const dialogIcon = document.getElementById("couponDialogIcon");
+    const actionForm = document.getElementById("couponActionForm");
+    const confirmButton = document.getElementById("couponDialogConfirm");
+    const cancelButton = document.getElementById("couponDialogCancel");
+    document.querySelectorAll("[data-confirm]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            const action = this.dataset.confirm;
+            const code = this.dataset.code;
+            actionForm.action = this.dataset.url;
+            dialogIcon.classList.remove("danger");
+            confirmButton.className = "btn btn-primary";
+            if (action === "delete") {
+                dialogTitle.textContent = "Delete Coupon?";
+                dialogMessage.textContent =
+                    "Are you sure you want to delete " + code +
+                    "? Customers will no longer be able to use this coupon.";
+                confirmButton.textContent = "Delete Coupon";
+                confirmButton.className = "btn cp-danger-btn";
+                dialogIcon.classList.add("danger");
+            } else {
+                const enabled = this.dataset.enabled === "true";
+                const actionName = enabled ? "Disable" : "Enable";
+                dialogTitle.textContent = actionName + " Coupon?";
+                dialogMessage.textContent =
+                    "Are you sure you want to " +
+                    actionName.toLowerCase() + " " + code + "?";
+                confirmButton.textContent = actionName + " Coupon";
+            }
+            dialog.showModal();
+        });
+    });
+    cancelButton.addEventListener("click", function () {
+        dialog.close();
+    });
+    actionForm.addEventListener("submit", function () {
+        confirmButton.disabled = true;
+        confirmButton.textContent = "Processing...";
+    });
+    window.addEventListener("pageshow", function () {
+        confirmButton.disabled = false;
+    });
+    // Copy coupon code
+    document.querySelectorAll("[data-copy]").forEach(function (button) {
+        button.addEventListener("click", async function () {
+            const originalContent = this.innerHTML;
+            try {
+                await navigator.clipboard.writeText(this.dataset.copy);
+                this.textContent = "Copied!";
+            } catch (error) {
+                this.textContent = "Copy failed";
+            }
+            this.disabled = true;
+            setTimeout(() => {
+                this.innerHTML = originalContent;
+                this.disabled = false;
+            }, 2000);
+        });
+    });
+});
+</script>
+{% endblock %}

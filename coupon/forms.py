@@ -2,7 +2,7 @@ from django import forms
 from django.db.models import Q
 from django.utils import timezone
 from .models import Coupon
-
+from decimal import Decimal
 
 class CouponForm(forms.ModelForm):
     coupon_code = forms.CharField(
@@ -23,6 +23,17 @@ class CouponForm(forms.ModelForm):
             "class": "form-input"
         })
     )
+    minimum_order_amount = forms.DecimalField(
+    required=False,
+    max_digits=12,
+    decimal_places=2,
+    min_value=Decimal("0.00"),
+    widget=forms.NumberInput(attrs={
+        "class": "form-input",
+        "min": "0",
+        "step": "0.01"
+    })
+)
 
     class Meta:
         model = Coupon
@@ -48,11 +59,7 @@ class CouponForm(forms.ModelForm):
                 "step": "0.01",
                 "placeholder": "Enter discount value"
             }),
-            "minimum_order_amount": forms.NumberInput(attrs={
-                "class": "form-input",
-                "min": "4000",
-                "step": "0.01"
-            }),
+            
             "maximum_discount_amount": forms.NumberInput(attrs={
                 "class": "form-input",
                 "min": "0.01",
@@ -120,14 +127,25 @@ class CouponForm(forms.ModelForm):
         end_date = cleaned_data.get("end_date")
         usage_limit = cleaned_data.get("coupon_usage_limit")
         today = timezone.localdate()
-
-        # Percentage coupon validation
+        minimum_order_amount = cleaned_data.get("minimum_order_amount")
         if discount_type == "percentage":
-            if discount_value is not None and discount_value > 100:
+            if (
+                minimum_order_amount is None
+                or minimum_order_amount < Decimal("4000.00")
+            ):
                 self.add_error(
-                    "discount_value",
-                    "Percentage discount cannot exceed 100%."
+                    "minimum_order_amount",
+                    "Minimum order amount must be at least ₹4,000."
                 )
+        elif discount_type == "fixed":
+            cleaned_data["minimum_order_amount"] = Decimal("0.00")
+            # Percentage coupon validation
+            if discount_type == "percentage":
+                if discount_value is not None and discount_value > 100:
+                    self.add_error(
+                        "discount_value",
+                        "Percentage discount cannot exceed 100%."
+                    )
             if maximum_discount_percentage is not None:
                 self.add_error(
                     "maximum_discount_percentage",

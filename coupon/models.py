@@ -18,7 +18,7 @@ class Coupon(models.Model):
     discount_type= models.CharField(max_length=15,choices=DISCOUNT_TYPE_CHOICES)
     discount_value=models.DecimalField(max_digits=12,decimal_places=2,validators=[MinValueValidator(Decimal("0.01")) ])
     minimum_order_amount=models.DecimalField(max_digits=12,decimal_places=2,default=Decimal("4000.00"),
-                                             validators=[MinValueValidator(Decimal("4000.00"))])
+                                             validators=[MinValueValidator(Decimal("1.00"))])
     maximum_discount_amount=models.DecimalField(max_digits=12,decimal_places=2,null=True,blank=True,
                                                 validators=[MinValueValidator(Decimal("0.01"))])
     maximum_discount_percentage=models.DecimalField(max_digits=5,decimal_places=2,null=True,blank=True,
@@ -36,8 +36,9 @@ class Coupon(models.Model):
         ordering=["-created_at"]
         constraints=[models.UniqueConstraint(Upper("coupon_code"),
                                              name="unique_coupon_code_case_insensitive"),
-                     models.CheckConstraint(condition=Q(minimum_order_amount__gte=4000),
-                                            name="coupon_minimum_order_4000"),
+                     models.CheckConstraint(condition=(Q(discount_type="percentage", minimum_order_amount__gte=Decimal("4000.00"))|
+                                                        Q(discount_type="fixed",minimum_order_amount=Decimal("0.00"))),
+                                            name="coupon_minimum_order_by_type"),
                      models.CheckConstraint(condition=Q(discount_value__gt=0),
                                             name="coupon_positive_discount"),
                      models.CheckConstraint(condition=(Q(discount_type="fixed")| Q(discount_type="percentage",discount_value__lte=100)),
@@ -90,9 +91,21 @@ class Coupon(models.Model):
             errors["is_active"] = (
                 "A deleted coupon cannot be active."
             )
-
-        if errors:
-            raise ValidationError(errors)
+        if self.discount_type == "percentage":
+            if (
+                self.minimum_order_amount is None
+                or self.minimum_order_amount < Decimal("4000.00")
+            ):
+                errors["minimum_order_amount"] = (
+                    "Minimum order amount must be at least ₹4,000."
+                )
+        elif self.discount_type == "fixed":
+            if self.minimum_order_amount != Decimal("0.00"):
+                errors["minimum_order_amount"] = (
+                    "Flat coupons do not have a minimum purchase requirement."
+                )
+                if errors:
+                    raise ValidationError(errors)
     def save(self, *args, **kwargs):
         self.coupon_code = self.coupon_code.strip().upper()
         super().save(*args, **kwargs)

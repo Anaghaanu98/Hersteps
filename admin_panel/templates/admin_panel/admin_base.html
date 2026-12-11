@@ -761,7 +761,7 @@
 
 </a>
 
-                    <a class="nav-link" data-nav="coupons" href="{{ u_coupons|default:'#' }}">
+                    <a class="nav-link" data-nav="coupons" href="{% url 'admin_panel:coupon_list' %}">
                         <svg class="icon" aria-hidden="true"><use href="#i-coupons"/></svg><span>Coupons</span>
                     </a>
                     <a class="nav-link" data-nav="referrals" href="{{ u_referrals|default:'#' }}">
