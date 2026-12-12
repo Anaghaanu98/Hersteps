@@ -63,12 +63,14 @@
         font-weight: 600;
         letter-spacing: .7px;
     }
-    .cf-field .form-input:disabled {
-        background: #eff0f5;
-        color: var(--soft);
-        cursor: not-allowed;
-        border-color: var(--line);
-    }
+.cf-field .form-input:disabled,
+.cf-field .form-input[readonly] {
+    background: #eff0f5;
+    color: var(--soft);
+    cursor: not-allowed;
+    border-color: var(--line);
+}
+    
     .cf-field.is-disabled .form-label {
         color: var(--soft);
     }
@@ -438,16 +440,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 "Available to all eligible customers. " +
                 "The minimum purchase must be ₹4,000 or above. " +
                 "An optional maximum discount amount can limit the discount.";
-            setFieldState(minimumOrder, minimumOrderField, true);
-            minimumOrder.min = "4000";
-            minimumOrder.required = true;
-            minimumOrderRequired.hidden = false;
+                setFieldState(minimumOrder, minimumOrderField, true);
+                minimumOrder.readOnly = false;
+                minimumOrder.min = "4000";
+                minimumOrder.required = true;
+                minimumOrderRequired.hidden = false;
             if (clearUnused && (!minimumOrder.value || Number(minimumOrder.value) < 4000)) {
                 minimumOrder.value = "4000";
             }
             minimumOrderHelp.textContent =
                 "Minimum purchase amount must be ₹4,000 or above.";
-            } else if (selectedType === "fixed") {
+        } else if (selectedType === "fixed") {
             discountValueLabel.textContent = "Discount Value (₹)";
             discountValue.placeholder = "Enter flat amount";
             discountValue.removeAttribute("max");
@@ -469,13 +472,15 @@ document.addEventListener("DOMContentLoaded", function () {
                 "Flat amount coupons are applicable only to the customer's " +
                 "first eligible order. The order subtotal must be greater than zero. " +
                 "There is no minimum purchase requirement.";
-            minimumOrder.value = "0";
-            minimumOrder.min = "0";
+            minimumOrder.value = "1";
+            minimumOrder.min = "1";
             minimumOrder.required = false;
             minimumOrderRequired.hidden = true;
-            setFieldState(minimumOrder, minimumOrderField, false);
+            minimumOrder.disabled = false;
+            minimumOrder.readOnly = true;
+            minimumOrderField.classList.add("is-disabled");
             minimumOrderHelp.textContent =
-                "No minimum purchase requirement for first-order coupons.";
+        "Minimum purchase of ₹1 for first-order coupons.";
         } else {
             discountValueLabel.textContent = "Discount Value";
             discountValue.placeholder = "Enter discount value";

@@ -81,7 +81,8 @@ def add_coupon(request):
             try:
                 with transaction.atomic():
                     coupon=form.save()
-            except IntegrityError:
+            except IntegrityError as error:
+                print("COUPON INTEGRITY ERROR:", str(error))
                 form.add_error(None,"Unable to create coupon. Please check the coupon details.")
             else:
                 messages.success(request,f"Coupon{coupon.coupon_code} created successfully")

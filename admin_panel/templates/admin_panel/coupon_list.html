@@ -384,33 +384,33 @@
                                 </button>
                             </div>
                         </td>
-                        <td>
-                            {% if coupon.discount_type == "percentage" %}
-                                <span class="cp-discount">
-                                    {{ coupon.discount_value|floatformat:"-2" }}%
-                                </span>
-                                {% if coupon.maximum_discount_amount %}
-                                <span class="cp-small">
-                                    Up to ₹{{ coupon.maximum_discount_amount|floatformat:2 }}
-                                </span>
+                            <td>
+                                {% if coupon.discount_type == "percentage" %}
+                                    <span class="cp-discount">
+                                        {{ coupon.discount_value|floatformat:"-2" }}%
+                                    </span>
+                                    {% if coupon.maximum_discount_amount %}
+                                        <span class="cp-small">
+                                            Up to ₹{{ coupon.maximum_discount_amount|floatformat:2 }}
+                                        </span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="cp-discount">
+                                        ₹{{ coupon.discount_value|floatformat:2 }}
+                                    </span>
+                                    {% if coupon.maximum_discount_percentage %}
+                                        <span class="cp-small">
+                                            Up to {{ coupon.maximum_discount_percentage|floatformat:"-2" }}%
+                                        </span>
+                                    {% endif %}
+                                    <span class="cp-small">First order only</span>
                                 {% endif %}
-                            {% else %}
-                                <span class="cp-discount">
-                                    ₹{{ coupon.discount_value|floatformat:2 }}
-                                </span>
-                                <span class="cp-small">First order only</span>
-                            {% endif %}
-                        </td>
+                            </td>
                         <td>
-                           
-                            {% if coupon.discount_type == "fixed" %}
-                                <span class="cell-strong">No minimum</span>
-                                <span class="cp-small">First order only</span>
-                            {% else %}
-                                ₹{{ coupon.minimum_order_amount|floatformat:2 }}
-                            {% endif %}
-                        
-                    </td>
+    <span class="cell-strong">
+        ₹{{ coupon.minimum_order_amount|floatformat:2 }}
+    </span>
+</td>
                         <td>
                             <span class="cell-strong">
                                 {{ coupon.start_date|date:"d M Y" }}

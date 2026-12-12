@@ -37,7 +37,7 @@ class Coupon(models.Model):
         constraints=[models.UniqueConstraint(Upper("coupon_code"),
                                              name="unique_coupon_code_case_insensitive"),
                      models.CheckConstraint(condition=(Q(discount_type="percentage", minimum_order_amount__gte=Decimal("4000.00"))|
-                                                        Q(discount_type="fixed",minimum_order_amount=Decimal("0.00"))),
+                                                        Q(discount_type="fixed",minimum_order_amount=Decimal("1.00"))),
                                             name="coupon_minimum_order_by_type"),
                      models.CheckConstraint(condition=Q(discount_value__gt=0),
                                             name="coupon_positive_discount"),
@@ -61,51 +61,44 @@ class Coupon(models.Model):
                                            
     def clean(self):
         super().clean()
-        errors={}
-
+        errors = {}
         if self.coupon_code:
-            self.coupon_code=self.coupon_code.strip().upper()
-
+            self.coupon_code = self.coupon_code.strip().upper()
         if self.start_date and self.end_date:
             if self.end_date < self.start_date:
                 errors["end_date"] = (
-                    "Expiry date cannot be before the start date.")
-
+                    "Expiry date cannot be before the start date."
+                )
         if self.discount_type == "percentage":
+            if self.minimum_order_amount is not None:
+                if self.minimum_order_amount < Decimal("4000.00"):
+                    errors["minimum_order_amount"] = (
+                        "Minimum order amount must be at least ₹4000."
+                    )
             if self.discount_value is not None:
                 if self.discount_value > Decimal("100.00"):
                     errors["discount_value"] = (
                         "Percentage discount cannot exceed 100%."
                     )
-
             if self.maximum_discount_percentage is not None:
                 errors["maximum_discount_percentage"] = (
-                    "Maximum discount percentage is not applicable to percentage coupons."
+                    "This field is not applicable to percentage coupons."
                 )
         elif self.discount_type == "fixed":
+            if self.minimum_order_amount != Decimal("1.00"):
+                errors["minimum_order_amount"] = (
+                    "Minimum order amount for flat coupons must be ₹1."
+                )
             if self.maximum_discount_amount is not None:
                 errors["maximum_discount_amount"] = (
-                    "Maximum discount amount is not applicable to flat coupons."
+                    "This field is not applicable to flat coupons."
                 )
         if self.is_deleted and self.is_active:
             errors["is_active"] = (
                 "A deleted coupon cannot be active."
             )
-        if self.discount_type == "percentage":
-            if (
-                self.minimum_order_amount is None
-                or self.minimum_order_amount < Decimal("4000.00")
-            ):
-                errors["minimum_order_amount"] = (
-                    "Minimum order amount must be at least ₹4,000."
-                )
-        elif self.discount_type == "fixed":
-            if self.minimum_order_amount != Decimal("0.00"):
-                errors["minimum_order_amount"] = (
-                    "Flat coupons do not have a minimum purchase requirement."
-                )
-                if errors:
-                    raise ValidationError(errors)
+        if errors:
+            raise ValidationError(errors)
     def save(self, *args, **kwargs):
         self.coupon_code = self.coupon_code.strip().upper()
         super().save(*args, **kwargs)

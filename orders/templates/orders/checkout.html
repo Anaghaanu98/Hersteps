@@ -589,22 +589,90 @@
     }
 
     .co-coupon-row button {
-        padding: 0 20px;
-        border: 0;
-        border-radius: 999px;
-        background: #e7d8cd;
-        color: #a99a90;
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: not-allowed;
-    }
-
+    padding: 0 20px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #c9652a, var(--brown));
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .2s ease, transform .2s ease;
+}
+.co-coupon-row button:hover {
+    background: var(--brown-dark);
+    transform: translateY(-2px);
+}
+.co-coupon-row input:focus {
+    outline: none;
+    border-color: var(--brown);
+    box-shadow: 0 0 0 3px rgba(153, 66, 10, .10);
+}
     .co-coupon-note {
         margin-top: 9px;
         color: var(--muted);
         font-size: 11px;
     }
+
+.co-coupon-applied {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #c4dfcb;
+    border-radius: 16px;
+    background: #edf8ef;
+}
+.co-coupon-info {
+    flex: 1;
+    min-width: 0;
+}
+.co-coupon-code {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #267342;
+    font-size: 13px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+.co-coupon-saving {
+    margin-top: 6px;
+    color: #267342;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+.co-coupon-remove {
+    padding: 8px 14px;
+    border: 1px solid #e4b7b7;
+    border-radius: 999px;
+    background: #fff;
+    color: #b93838;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+}
+.co-coupon-remove:hover {
+    background: #b93838;
+    color: #fff;
+}
+.co-coupon-discount {
+    color: #267342 !important;
+}
+.co-coupon-total-saving {
+    margin-top: 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #edf8ef;
+    color: #267342;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
 
     .co-summary-row {
         display: flex;
@@ -1234,15 +1302,49 @@
                     <h2 class="co-card-title" id="coSummaryTitle">Order Summary</h2>
                 </div>
 
-                <!-- Coupon (disabled) -->
+                
+                <!-- Coupon -->
                 <div class="co-coupon">
-                    <div class="co-coupon-label">Have a coupon?</div>
-                    <div class="co-coupon-row">
-                        <input type="text" placeholder="Enter coupon code" disabled aria-label="Coupon code">
-                        <button type="button" disabled>Apply</button>
-                    </div>
-                    <div class="co-coupon-note">Coupons will be available soon.</div>
+                    {% if applied_coupon %}
+                        <div class="co-coupon-label">Coupon Applied</div>
+                        <div class="co-coupon-applied">
+                            <div class="co-coupon-info">
+                                <div class="co-coupon-code">
+                                    <i class="fa-solid fa-circle-check"></i>
+                                    {{ applied_coupon.coupon_code }}
+                                </div>
+                                <div class="co-coupon-saving">
+                                    You saved ₹{{ discount|floatformat:2 }}
+                                </div>
+                            </div>
+                            <form method="POST" action="{% url 'coupon:remove_coupon' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="co-coupon-remove">
+                                    Remove
+                                </button>
+                            </form>
+                        </div>
+                    {% else %}
+                        <div class="co-coupon-label">Have a coupon?</div>
+                        <form method="POST"
+                            action="{% url 'coupon:apply_coupon' %}"
+                            class="co-coupon-row">
+                            {% csrf_token %}
+                            <input type="text"
+                                name="coupon_code"
+                                placeholder="Enter coupon code"
+                                aria-label="Coupon code"
+                                maxlength="30"
+                                autocomplete="off"
+                                oninput="this.value = this.value.toUpperCase()">
+                            <button type="submit">Apply</button>
+                        </form>
+                        <div class="co-coupon-note">
+                            Enter a valid coupon code to enjoy additional savings.
+                        </div>
+                    {% endif %}
                 </div>
+
 
                 <!-- Totals -->
                 <div class="co-summary-row">
@@ -1259,10 +1361,14 @@
                     {% endif %}
                 </div>
 
-                <div class="co-summary-row">
-                    <span>Coupon discount</span>
-                    <strong>− ₹{{ discount|floatformat:2 }}</strong>
-                </div>
+                            {% if applied_coupon %}
+                    <div class="co-summary-row">
+                        <span>Coupon discount</span>
+                        <strong class="co-coupon-discount">
+                            − ₹{{ discount|floatformat:2 }}
+                        </strong>
+                    </div>
+                {% endif %}
 
                 <div class="co-summary-divider"></div>
 
@@ -1270,7 +1376,12 @@
                     <span>Total</span>
                     <strong>₹{{ total_amount|floatformat:2 }}</strong>
                 </div>
-
+                {% if applied_coupon %}
+                <div class="co-coupon-total-saving">
+                    <i class="fa-solid fa-tag"></i>
+                    You saved ₹{{ discount|floatformat:2 }} on this order!
+                </div>
+            {% endif %}
             </section>
 
             <!-- Payment Method -->
@@ -1346,7 +1457,7 @@
         </div>
     </div>
     <span class="co-payment-tag">Pay at Door</span>
-    <span class="co-payment-tag">Pay at Door</span>
+
 </label>
 </div>
 <p class="co-secure">
