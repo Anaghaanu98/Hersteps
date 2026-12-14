@@ -448,7 +448,59 @@
 .od-confirm-actions button:hover {
     transform: translateY(-2px);
 }
-
+.od-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.od-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--muted);
+}
+.od-summary-row strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+.od-summary-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 18px;
+    margin-top: 4px;
+    border-top: 1px dashed var(--line);
+    font-weight: 700;
+    color: var(--ink);
+}
+.od-summary-total strong {
+    font-family: var(--heading);
+    font-size: 24px;
+    color: var(--primary-dark);
+}
+.od-coupon-code {
+    display: inline-flex;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: #e3f8f1;
+    color: #0b7a5c !important;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    overflow-wrap: anywhere;
+}
+.od-discount-text {
+    color: #0b7a5c !important;
+    font-weight: 600;
+}
+.order-product-info p.od-original-total {
+    color: #9ca3af;
+    text-decoration: line-through;
+    font-size: 13px;
+}
 @media (max-width: 480px) {
     .od-confirm-modal {
         padding: 28px 20px;
@@ -588,13 +640,28 @@
 
 <p class="od-chip-line">Price: ₹{{ item.price }}</p>
 
+{% if item.discount_amount > 0 %}
+    <p class="od-original-total">
+        Original Total: ₹{{ item.item_total|floatformat:2 }}
+    </p>
+    <p class="od-discount-text">
+        Coupon Discount: −₹{{ item.discount_amount|floatformat:2 }}
+    </p>
+{% endif %}
 <p class="od-total-line">
-    Total:
+    {% if item.discount_amount > 0 %}
+        Discounted Total:
+    {% else %}
+        Total:
+    {% endif %}
     <span class="{% if item.status == 'cancelled' %}od-cancelled-price{% endif %}">
-        ₹{{ item.item_total }}
+        {% if item.discount_amount > 0 %}
+            ₹{{ item.final_amount|floatformat:2 }}
+        {% else %}
+            ₹{{ item.item_total|floatformat:2 }}
+        {% endif %}
     </span>
 </p>
-
 
 <p class="od-status-line">
     Status:
@@ -688,7 +755,49 @@
 
     <!-- ================= Side column ================= -->
     <aside class="od-side">
-
+         <section class="card">
+                <div class="card-head">
+                    <h2 class="card-title">Order Summary</h2>
+                </div>
+                <div class="od-summary">
+                    <div class="od-summary-row">
+                        <span>Subtotal</span>
+                        <strong>₹{{ order.subtotal|floatformat:2 }}</strong>
+                    </div>
+                    {% if order.coupon_code %}
+                    <div class="od-summary-row">
+                        <span>Coupon Applied</span>
+                        <strong class="od-coupon-code">
+                            {{ order.coupon_code }}
+                        </strong>
+                    </div>
+                    {% endif %}
+                    <div class="od-summary-row">
+                        <span>Coupon Discount</span>
+                        <strong class="od-discount-text">
+                            − ₹{{ order.discount|floatformat:2 }}
+                        </strong>
+                    </div>
+                    <div class="od-summary-row">
+                        <span>Shipping</span>
+                        {% if order.shipping_charge == 0 %}
+                            <strong class="od-discount-text">FREE</strong>
+                        {% else %}
+                            <strong>₹{{ order.shipping_charge|floatformat:2 }}</strong>
+                        {% endif %}
+                    </div>
+                    <div class="od-summary-total">
+                        <span>
+                            {% if has_cancelled_items %}
+                                Amount Payable
+                            {% else %}
+                                Order Total
+                            {% endif %}
+                        </span>
+                        <strong>₹{{ order.total_amount|floatformat:2 }}</strong>
+                    </div>
+                </div>
+            </section>
         <section class="card">
             <div class="card-head">
                 <h2 class="card-title">Update Order Status</h2>

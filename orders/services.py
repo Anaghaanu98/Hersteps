@@ -11,6 +11,7 @@ from django.db.models import F
 from django.utils import timezone
 from orders.models import ReturnRequest
 from wallet.services import credit_wallet, WalletError
+from coupon.services import release_coupon_usage, CouponError
 
 class OrderCancellationError(Exception):
     pass
@@ -69,11 +70,7 @@ def cancel_order_items(order_id, item_id=None, reason="",cancelled_by=None):
                 "This product has already been cancelled."
             )
 
-   # Prevent incorrect refunds for discounted orders
-    if order.discount != Decimal("0.00"):
-      raise OrderCancellationError(
-         "Cancellation requires a discount adjustment."
-     )
+   
 
     # Lock variants in a consistent order
     variant_ids = sorted({
@@ -112,69 +109,94 @@ def cancel_order_items(order_id, item_id=None, reason="",cancelled_by=None):
         ["status", "cancellation_reason", "cancelled_at","cancelled_by"]
     )
 
-    # Calculate subtotal from remaining active items
+    # Calculate totals from remaining active items
     remaining_items = [
         item for item in order_items
         if item.status == "active"
     ]
-
     subtotal = sum(
         (item.item_total for item in remaining_items),
         Decimal("0.00")
     )
-
+    discount = sum(
+        (item.discount_amount for item in remaining_items),
+        Decimal("0.00")
+    )
+    # Store previous shipping charge
+    previous_shipping_charge = order.shipping_charge
+    # Recalculate shipping charge
     if not remaining_items:
         shipping_charge = Decimal("0.00")
         order.order_status = "cancelled"
-
         OrderStatusHistory.objects.create(
             order=order,
             status="cancelled",
             changed_by=cancelled_by
-    )
-        
-
+        )
     else:
         shipping_charge = (
             Decimal("0.00")
             if subtotal >= Decimal("2500.00")
             else Decimal("50.00")
         )
-
-    order.subtotal = subtotal
-    order.shipping_charge = shipping_charge
-    order.total_amount = (
-        subtotal + shipping_charge - order.discount
+    # Calculate updated payable amount
+    new_total = subtotal + shipping_charge - discount
+    refund_amount = previous_total - new_total
+    is_paid_order = (
+        order.payment_method in ("wallet", "razorpay")
+        and order.payment_status == "paid"
     )
-
+    # Prevent additional payment requirement
+    if is_paid_order and refund_amount < Decimal("0.00"):
+        raise OrderCancellationError(
+            "This cancellation requires an additional "
+            "shipping payment and cannot be processed."
+        )
+    # Update order amounts
+    order.subtotal = subtotal
+    order.discount = discount
+    order.shipping_charge = shipping_charge
+    order.total_amount = new_total
     order.save(
         update_fields=[
             "subtotal",
+            "discount",
             "shipping_charge",
             "total_amount",
             "order_status",
             "updated_at"
         ]
     )
+    # Process cancellation refund
     credited_amount = Decimal("0.00")
-    # WALLET CANCELLATION REFUND
-    if (
-        order.payment_method in ("wallet","razorpay")
-        and order.payment_status == "paid"
-    ):
-        refund_amount = previous_total - order.total_amount
-        remaining_refund = refund_amount
+    if is_paid_order and refund_amount > Decimal("0.00"):
+        shipping_adjustment = (
+            shipping_charge - previous_shipping_charge
+        )
+        remaining_shipping_deduction = max(
+            shipping_adjustment,
+            Decimal("0.00")
+        )
+        shipping_refund = max(
+            -shipping_adjustment,
+            Decimal("0.00")
+        )
         try:
             for index, item in enumerate(items_to_cancel):
+                # Actual product amount after coupon discount
+                item_refund = item.final_amount
+                # Deduct newly applicable shipping charge
+                shipping_deduction = min(
+                    item_refund,
+                    remaining_shipping_deduction
+                )
+                item_refund -= shipping_deduction
+                remaining_shipping_deduction -= shipping_deduction
+                # Refund shipping only once
                 if index == len(items_to_cancel) - 1:
-                    item_refund = remaining_refund
-                else:
-                    item_refund = min(
-                        item.item_total,
-                        remaining_refund
-                    )
+                    item_refund += shipping_refund
                 if item_refund > Decimal("0.00"):
-                    credit_wallet(
+                    wallet_transaction = credit_wallet(
                         user=order.user,
                         amount=item_refund,
                         purpose="cancellation_refund",
@@ -186,9 +208,19 @@ def cancel_order_items(order_id, item_id=None, reason="",cancelled_by=None):
                             f"{order.order_number}"
                         )
                     )
-                    credited_amount += item_refund
-                    remaining_refund -= item_refund
+                    credited_amount += wallet_transaction.amount
+            # Verify total credited amount
+            if credited_amount != refund_amount:
+                raise OrderCancellationError(
+                    "Refund amount mismatch."
+                )
         except WalletError as error:
+            raise OrderCancellationError(str(error)) from error
+    # Release coupon only on complete cancellation
+    if order.order_status == "cancelled":
+        try:
+            release_coupon_usage(order)
+        except CouponError as error:
             raise OrderCancellationError(str(error)) from error
     order.refunded_amount = credited_amount
     return order
@@ -359,11 +391,7 @@ def review_return_request(return_request_id, decision):
             raise ReturnRequestError(
                 "Order payment has not been completed."
             )
-        # Prevent incorrect discounted refunds
-        if order.discount != Decimal("0.00"):
-            raise ReturnRequestError(
-                "Return requires a discount adjustment."
-            )
+        
         # Restore stock only once
         ProductVariant.objects.select_for_update().get(
             pk=item.variant_id
@@ -375,24 +403,26 @@ def review_return_request(return_request_id, decision):
         )
         item.status = "returned"
         item.save(update_fields=["status"])
-        # CREDIT REFUND TO WALLET
-        refund_amount = item.item_total
-        try:
-            wallet_transaction=credit_wallet(
-                user=order.user,
-                amount=refund_amount,
-                purpose="return_refund",
-                order=order,
-                order_item=item,
-                description=(
-                    f"Return refund for "
-                    f"{item.product_name} - "
-                    f"{order.order_number}"
+        
+       # CREDIT REFUND TO WALLET
+        refund_amount = item.final_amount
+        if refund_amount > Decimal("0.00"):
+            try:
+                wallet_transaction = credit_wallet(
+                    user=order.user,
+                    amount=refund_amount,
+                    purpose="return_refund",
+                    order=order,
+                    order_item=item,
+                    description=(
+                        f"Return refund for "
+                        f"{item.product_name} - "
+                        f"{order.order_number}"
+                    )
                 )
-            )
-            credited_amount=wallet_transaction.amount
-        except WalletError as error:
-            raise ReturnRequestError(str(error)) from error
+                credited_amount = wallet_transaction.amount
+            except WalletError as error:
+                raise ReturnRequestError(str(error)) from error
     else:
         # Rejected: product remains with customer
         item.status = "active"

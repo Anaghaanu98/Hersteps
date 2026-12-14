@@ -607,6 +607,32 @@
 .od-cancellation-reason strong {
     font-weight: 700;
 }
+.od-coupon-code {
+    display: inline-flex;
+    padding: 5px 12px;
+    border-radius: 8px;
+    background: #e8f5e9;
+    color: #166534;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .5px;
+}
+.od-discount-text {
+    color: #15803d !important;
+    font-weight: 600;
+}
+.od-item-discount {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 0 12px;
+    font-size: 13px;
+}
+.od-original-price {
+    color: #9ca3af;
+    text-decoration: line-through;
+}
     .od-modal-overlay.is-visible .od-modal { transform: translateY(0) scale(1); }
     .od-modal-icon { width: 66px; height: 66px; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #fef2f2; color: #a32d22; font-size: 27px; }
     .od-modal h2 { margin: 0 0 12px; font-family: var(--font-serif); font-size: 32px; color: #231915; }
@@ -789,10 +815,30 @@
             <div class="od-block">
                 <h3 class="od-block-title">Order Summary</h3>
 
-                <div class="od-row"><span>Subtotal</span><strong>₹{{ order.subtotal }}</strong></div>
-                <div class="od-row"><span>Discount</span><strong>₹{{ order.discount }}</strong></div>
-                <div class="od-row"><span>Shipping</span><strong>₹{{ order.shipping_charge }}</strong></div>
-
+                <div class="od-row">
+    <span>Subtotal</span>
+    <strong>₹{{ order.subtotal|floatformat:2 }}</strong>
+</div>
+{% if order.coupon_code %}
+<div class="od-row">
+    <span>Coupon Applied</span>
+    <strong class="od-coupon-code">{{ order.coupon_code }}</strong>
+</div>
+{% endif %}
+<div class="od-row">
+    <span>Coupon Discount</span>
+    <strong class="od-discount-text">
+        − ₹{{ order.discount|floatformat:2 }}
+    </strong>
+</div>
+<div class="od-row">
+    <span>Shipping</span>
+    {% if order.shipping_charge == 0 %}
+        <strong class="od-discount-text">FREE</strong>
+    {% else %}
+        <strong>₹{{ order.shipping_charge|floatformat:2 }}</strong>
+    {% endif %}
+</div>
                 <div class="od-total{% if has_cancelled_items %} od-total--payable{% endif %}">
                     <span>
                         {% if has_cancelled_items %}
@@ -848,12 +894,25 @@
                         <h3 class="od-item-name">{{ item.product_name }}</h3>
 
                         <span class="od-item-total
-                            {% if item.status == 'cancelled' %}od-price-cancelled{% endif %}">
-                            ₹{{ item.item_total }}
-                        </span>
+                        {% if item.status == 'cancelled' %}od-price-cancelled{% endif %}">
+                        {% if item.discount_amount > 0 %}
+                            ₹{{ item.final_amount|floatformat:2 }}
+                        {% else %}
+                            ₹{{ item.item_total|floatformat:2 }}
+                        {% endif %}
+                    </span>
                     </div>
-
-                    <div class="od-meta">
+                     {% if item.discount_amount > 0 %}
+                        <div class="od-item-discount">
+                            <span class="od-original-price">
+                                ₹{{ item.item_total|floatformat:2 }}
+                            </span>
+                            <span class="od-discount-text">
+                                Coupon discount: −₹{{ item.discount_amount|floatformat:2 }}
+                            </span>
+                        </div>
+                        {% endif %}
+                        <div class="od-meta">
                         <span class="od-chip">Size: UK {{ item.size }}</span>
                         <span>Quantity: {{ item.quantity }}</span>
                         <span>Price: ₹{{ item.price }}</span>
