@@ -3,7 +3,7 @@ import uuid
 from decimal import Decimal
 from django.db import models
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Q,F
 from django.core.validators import MinValueValidator
 
 
@@ -152,6 +152,11 @@ class OrderItem(models.Model):
         max_digits=10,
         decimal_places=2
     )
+    discount_amount = models.DecimalField(
+    max_digits=10,
+    decimal_places=2,
+    default=Decimal("0.00")
+)
 
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -182,7 +187,19 @@ class OrderItem(models.Model):
             null=True,
             blank=True
         )
-
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(discount_amount__gte=0) &
+                    Q(discount_amount__lte=F("item_total"))
+                ),
+                name="order_item_valid_discount_amount"
+            ),
+    ]
+    @property
+    def final_amount(self):
+        return self.item_total - self.discount_amount
     def __str__(self):
         return f"{self.product_name} - UK {self.size}"
   

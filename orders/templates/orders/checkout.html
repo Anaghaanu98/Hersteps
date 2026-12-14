@@ -589,22 +589,90 @@
     }
 
     .co-coupon-row button {
-        padding: 0 20px;
-        border: 0;
-        border-radius: 999px;
-        background: #e7d8cd;
-        color: #a99a90;
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: not-allowed;
-    }
-
+    padding: 0 20px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #c9652a, var(--brown));
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .2s ease, transform .2s ease;
+}
+.co-coupon-row button:hover {
+    background: var(--brown-dark);
+    transform: translateY(-2px);
+}
+.co-coupon-row input:focus {
+    outline: none;
+    border-color: var(--brown);
+    box-shadow: 0 0 0 3px rgba(153, 66, 10, .10);
+}
     .co-coupon-note {
         margin-top: 9px;
         color: var(--muted);
         font-size: 11px;
     }
+
+.co-coupon-applied {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #c4dfcb;
+    border-radius: 16px;
+    background: #edf8ef;
+}
+.co-coupon-info {
+    flex: 1;
+    min-width: 0;
+}
+.co-coupon-code {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #267342;
+    font-size: 13px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+.co-coupon-saving {
+    margin-top: 6px;
+    color: #267342;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+.co-coupon-remove {
+    padding: 8px 14px;
+    border: 1px solid #e4b7b7;
+    border-radius: 999px;
+    background: #fff;
+    color: #b93838;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+}
+.co-coupon-remove:hover {
+    background: #b93838;
+    color: #fff;
+}
+.co-coupon-discount {
+    color: #267342 !important;
+}
+.co-coupon-total-saving {
+    margin-top: 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #edf8ef;
+    color: #267342;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
 
     .co-summary-row {
         display: flex;
@@ -825,6 +893,155 @@
     display: inline-block;
     margin-top: 8px;
 }
+/* AVAILABLE COUPONS */
+.co-coupon-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px dashed #d7b9a5;
+    border-radius: 10px;
+    background: #fff8f3;
+    color: #99420a;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.co-coupon-trigger:hover {
+    background: #f9eee5;
+}
+.co-coupon-modal {
+    width: min(480px, 92vw);
+    max-height: 85vh;
+    padding: 0;
+    border: 1px solid #eadbd0;
+    border-radius: 18px;
+    background: #fffaf6;
+    color: #342922;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+.co-coupon-modal::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(4px);
+}
+.co-coupon-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px;
+    border-bottom: 1px solid #eadbd0;
+}
+.co-coupon-header h3 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 600;
+}
+.co-coupon-close {
+    border: none;
+    background: transparent;
+    font-size: 25px;
+    color: #795548;
+    cursor: pointer;
+}
+.co-coupon-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+.co-coupon-card {
+    padding: 16px;
+    border: 1px solid #eadbd0;
+    border-radius: 12px;
+    background: #ffffff;
+}
+.co-coupon-card.is-ineligible {
+    background: #f8f7f6;
+}
+.co-coupon-card.is-applied {
+    border-color: #81b697;
+    background: #f3faf5;
+}
+.co-coupon-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.co-coupon-discount {
+    font-size: 21px;
+    font-weight: 700;
+    color: #99420a;
+}
+.co-coupon-code {
+    padding: 5px 10px;
+    border: 1px dashed #d7b9a5;
+    border-radius: 5px;
+    background: #fff8f3;
+    color: #99420a;
+    font-size: 12px;
+    font-weight: 600;
+}
+.co-coupon-condition {
+    margin: 5px 0;
+    color: #66584e;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.co-coupon-validity {
+    margin-top: 8px;
+    font-size: 11px;
+    color: #8c7b70;
+}
+.co-coupon-card-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed #eadbd0;
+}
+.co-coupon-saving {
+    color: #267344;
+    font-size: 12px;
+    font-weight: 600;
+}
+.co-coupon-reason {
+    color: #a05b32;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.co-coupon-apply {
+    padding: 8px 16px;
+    border: 1px solid #99420a;
+    border-radius: 7px;
+    background: #99420a;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.co-coupon-apply:disabled {
+    border-color: #e1dbd6;
+    background: #e1dbd6;
+    color: #8c827a;
+    cursor: not-allowed;
+}
+.co-coupon-empty {
+    padding: 25px 10px;
+    text-align: center;
+    color: #8c7b70;
+    font-size: 14px;
+}
+
+
     /* ---------- Animations ---------- */
 
     @keyframes coFadeUp {
@@ -1234,15 +1451,58 @@
                     <h2 class="co-card-title" id="coSummaryTitle">Order Summary</h2>
                 </div>
 
-                <!-- Coupon (disabled) -->
+                
+                <!-- Coupon -->
                 <div class="co-coupon">
-                    <div class="co-coupon-label">Have a coupon?</div>
-                    <div class="co-coupon-row">
-                        <input type="text" placeholder="Enter coupon code" disabled aria-label="Coupon code">
-                        <button type="button" disabled>Apply</button>
-                    </div>
-                    <div class="co-coupon-note">Coupons will be available soon.</div>
+                    {% if applied_coupon %}
+                        <div class="co-coupon-label">Coupon Applied</div>
+                        <div class="co-coupon-applied">
+                            <div class="co-coupon-info">
+                                <div class="co-coupon-code">
+                                    <i class="fa-solid fa-circle-check"></i>
+                                    {{ applied_coupon.coupon_code }}
+                                </div>
+                                <div class="co-coupon-saving">
+                                    You saved ₹{{ discount|floatformat:2 }}
+                                </div>
+                            </div>
+                            <form method="POST" action="{% url 'coupon:remove_coupon' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="co-coupon-remove">
+                                    Remove
+                                </button>
+                            </form>
+                        </div>
+                    {% else %}
+                        <div class="co-coupon-label">Have a coupon?</div>
+                        <form method="POST"
+                            action="{% url 'coupon:apply_coupon' %}"
+                            class="co-coupon-row">
+                            {% csrf_token %}
+                            <input type="text"
+                                name="coupon_code"
+                                placeholder="Enter coupon code"
+                                aria-label="Coupon code"
+                                maxlength="30"
+                                autocomplete="off"
+                                oninput="this.value = this.value.toUpperCase()">
+                            <button type="submit">Apply</button>
+                        </form>
+                        <div class="co-coupon-note">
+                            Enter a valid coupon code to enjoy additional savings.
+                        </div>
+                    {% endif %}
                 </div>
+                <button
+                    type="button"
+                    class="co-coupon-trigger"
+                    id="openCouponModal"
+                >
+                    <span>
+                        View Available Coupons ({{ available_coupons|length }})
+                    </span>
+                    <span aria-hidden="true">›</span>
+                </button>
 
                 <!-- Totals -->
                 <div class="co-summary-row">
@@ -1259,10 +1519,14 @@
                     {% endif %}
                 </div>
 
-                <div class="co-summary-row">
-                    <span>Coupon discount</span>
-                    <strong>− ₹{{ discount|floatformat:2 }}</strong>
-                </div>
+                            {% if applied_coupon %}
+                    <div class="co-summary-row">
+                        <span>Coupon discount</span>
+                        <strong class="co-coupon-discount">
+                            − ₹{{ discount|floatformat:2 }}
+                        </strong>
+                    </div>
+                {% endif %}
 
                 <div class="co-summary-divider"></div>
 
@@ -1270,7 +1534,12 @@
                     <span>Total</span>
                     <strong>₹{{ total_amount|floatformat:2 }}</strong>
                 </div>
-
+                {% if applied_coupon %}
+                <div class="co-coupon-total-saving">
+                    <i class="fa-solid fa-tag"></i>
+                    You saved ₹{{ discount|floatformat:2 }} on this order!
+                </div>
+            {% endif %}
             </section>
 
             <!-- Payment Method -->
@@ -1346,7 +1615,7 @@
         </div>
     </div>
     <span class="co-payment-tag">Pay at Door</span>
-    <span class="co-payment-tag">Pay at Door</span>
+
 </label>
 </div>
 <p class="co-secure">
@@ -1385,7 +1654,127 @@
 
     </div>
 </div>
-
+<dialog
+    id="availableCouponModal"
+    class="co-coupon-modal"
+    aria-labelledby="availableCouponTitle"
+>
+    <div class="co-coupon-header">
+        <h3 id="availableCouponTitle">Available Coupons</h3>
+        <button
+            type="button"
+            class="co-coupon-close"
+            id="closeCouponModal"
+            aria-label="Close available coupons"
+        >
+            &times;
+        </button>
+    </div>
+    <div class="co-coupon-list">
+        {% for item in available_coupons %}
+            <div class="co-coupon-card
+                {% if applied_coupon.pk == item.coupon.pk %}
+                    is-applied
+                {% elif not item.is_eligible %}
+                    is-ineligible
+                {% endif %}">
+                <div class="co-coupon-card-top">
+                    <span class="co-coupon-discount">
+                        {% if item.coupon.discount_type == "percentage" %}
+                            {{ item.coupon.discount_value|floatformat:"-2" }}% OFF
+                        {% else %}
+                            ₹{{ item.coupon.discount_value|floatformat:"-2" }} OFF
+                        {% endif %}
+                    </span>
+                    <span class="co-coupon-code">
+                        {{ item.coupon.coupon_code }}
+                    </span>
+                </div>
+                {% if item.coupon.discount_type == "percentage" %}
+                    <p class="co-coupon-condition">
+                        Minimum purchase:
+                        ₹{{ item.coupon.minimum_order_amount|floatformat:"-2" }}
+                    </p>
+                    <p class="co-coupon-condition">
+                        Applicable once per customer
+                    </p>
+                    {% if item.coupon.maximum_discount_amount %}
+                        <p class="co-coupon-condition">
+                            Maximum discount:
+                            ₹{{ item.coupon.maximum_discount_amount|floatformat:"-2" }}
+                        </p>
+                    {% endif %}
+                {% else %}
+                    <p class="co-coupon-condition">
+                        Applicable only on your first order
+                    </p>
+                    {% if item.coupon.maximum_discount_percentage %}
+                        <p class="co-coupon-condition">
+                            Maximum discount:
+                            {{ item.coupon.maximum_discount_percentage|floatformat:"-2" }}%
+                            of cart subtotal
+                        </p>
+                    {% endif %}
+                {% endif %}
+                <p class="co-coupon-validity">
+                    Valid until {{ item.coupon.end_date|date:"d M Y" }}
+                </p>
+                <div class="co-coupon-card-bottom">
+                    {% if applied_coupon.pk == item.coupon.pk %}
+                        <span class="co-coupon-saving">
+                            Coupon applied successfully
+                        </span>
+                        <button
+                            type="button"
+                            class="co-coupon-apply"
+                            disabled
+                        >
+                            Applied
+                        </button>
+                    {% else %}
+                        {% if not item.is_eligible %}
+                            <span class="co-coupon-reason">
+                                {{ item.reason }}
+                            </span>
+                        {% elif applied_coupon %}
+                            <span class="co-coupon-reason">
+                                Remove the applied coupon to select this coupon.
+                            </span>
+                        {% else %}
+                            <span class="co-coupon-saving">
+                                You can save ₹{{ item.discount|floatformat:2 }}
+                            </span>
+                        {% endif %}
+                        <form
+                            method="POST"
+                            action="{% url 'coupon:apply_coupon' %}"
+                        >
+                            {% csrf_token %}
+                            <input
+                                type="hidden"
+                                name="coupon_code"
+                                value="{{ item.coupon.coupon_code }}"
+                            >
+                            <button
+                                type="submit"
+                                class="co-coupon-apply"
+                                {% if not item.is_eligible or applied_coupon %}
+                                    disabled
+                                {% endif %}
+                            >
+                                Apply
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        {% empty %}
+            <div class="co-coupon-empty">
+                No coupons are currently available.
+            </div>
+        {% endfor %}
+    </div>
+</dialog>
 <script>
     function selectSavedAddress() {
         document.getElementById("addressAction").value = "select_saved";
@@ -1466,6 +1855,33 @@
         );
         if (selected) {
             selected.dispatchEvent(new Event("change"));
+        }
+    });
+});
+document.addEventListener("DOMContentLoaded", function () {
+    const couponModal = document.getElementById("availableCouponModal");
+    const openCouponModal = document.getElementById("openCouponModal");
+    const closeCouponModal = document.getElementById("closeCouponModal");
+    if (!couponModal || !openCouponModal || !closeCouponModal) {
+        return;
+    }
+    openCouponModal.addEventListener("click", function () {
+        couponModal.showModal();
+    });
+    closeCouponModal.addEventListener("click", function () {
+        couponModal.close();
+    });
+    couponModal.addEventListener("click", function (event) {
+        if (event.target === couponModal) {
+            const rect = couponModal.getBoundingClientRect();
+            const outside =
+                event.clientX < rect.left ||
+                event.clientX > rect.right ||
+                event.clientY < rect.top ||
+                event.clientY > rect.bottom;
+            if (outside) {
+                couponModal.close();
+            }
         }
     });
 });

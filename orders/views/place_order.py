@@ -11,7 +11,13 @@ from cart.models import Cart
 from my_accounts.models import Address
 from orders.models import Order, OrderItem,OrderStatusHistory,Payment
 from wallet.services import debit_wallet, WalletError
-
+from django.contrib.auth import get_user_model
+from coupon.services import (
+    CouponError,
+    get_checkout_coupon,
+    allocate_coupon_discount,
+    record_coupon_usage
+)
 class OrderValidationError(Exception):
     pass
 
@@ -22,6 +28,8 @@ def place_order(request):
 
     try:
         with transaction.atomic():
+            get_user_model().objects.select_for_update().get(
+                    pk=request.user.pk)
             # VALIDATE PAYMENT METHOD
 
             payment_method = request.POST.get(
@@ -163,16 +171,32 @@ def place_order(request):
                     "item_total": item_total,
                 })
 
-            # Recalculate totals
+           # Recalculate shipping charge
             shipping_charge = (
                 Decimal("0.00")
                 if subtotal >= Decimal("2500.00")
                 else Decimal("50.00")
             )
-
-            discount = Decimal("0.00")
+            # Retrieve applied coupon from session
+            coupon_id = request.session.get("applied_coupon_id")
+            # Lock, validate and calculate coupon discount
+            coupon, discount = get_checkout_coupon(
+                user=request.user,
+                coupon_id=coupon_id,
+                subtotal=subtotal
+            )
+            # Allocate discount to individual order items
+            allocate_coupon_discount(
+                order_items_data=order_items_data,
+                discount=discount
+            )
+            # Calculate final payable amount
             total_amount = subtotal + shipping_charge - discount
-
+            if total_amount <= Decimal("0.00"):
+                raise OrderValidationError(
+                    "Zero-payable orders are currently not supported. "
+                    "Please remove the coupon or modify your cart."
+                )
             # Optionally save new address
             if (
                 address_mode == "new"
@@ -203,6 +227,7 @@ def place_order(request):
                 discount=discount,
                 shipping_charge=shipping_charge,
                 total_amount=total_amount,
+                coupon_code=coupon.coupon_code if coupon else "",
                 payment_method=payment_method,
                 payment_status="pending",
                 order_status="pending",
@@ -241,6 +266,11 @@ def place_order(request):
                         amount=total_amount,
                         status="pending"
                     )
+            if coupon:
+                record_coupon_usage(
+                    coupon=coupon,
+                    order=order
+                )
             # Deduct stock
             for item in cart_items:
                 variant = variants[item.variant_id]
@@ -257,7 +287,7 @@ def place_order(request):
                 user=request.user
             ).delete()
 
-    except (OrderValidationError,WalletError) as error:
+    except (OrderValidationError,WalletError,CouponError) as error:
         messages.error(request, str(error))
         return redirect("orders:checkout")
 
@@ -268,9 +298,10 @@ def place_order(request):
         "checkout_new_address",
         "checkout_save_address",
         "checkout_address_type",
+        "applied_coupon_id",
     ]:
         request.session.pop(key, None)
-
+    
     if order.payment_method == "razorpay":
         return redirect(
             "orders:razorpay_payment",

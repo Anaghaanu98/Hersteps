@@ -226,7 +226,9 @@ def download_invoice(request, order_uuid):
         "Product / Size",
         "Qty",
         "Unit Price",
-        "Amount",
+        "Subtotal",
+        "Discount",
+        "Net Amount",
     ]]
 
     
@@ -242,17 +244,19 @@ def download_invoice(request, order_uuid):
 
         product_rows.append([
             Paragraph(
-                f"{product_name}<br/>UK {item.size}",
+                f"{escape(product_name)}<br/>UK {escape(str(item.size))}",
                 styles["InvoiceSmall"],
             ),
             str(item.quantity),
             money(item.price),
             money(item.item_total),
+            money(item.discount_amount),
+            money(item.final_amount),
         ])
 
     product_table = Table(
         product_rows,
-        colWidths=[245, 45, 105, 120],
+        colWidths=[150, 30, 80, 85, 80, 90],
         repeatRows=1,
         hAlign="LEFT",
     )
@@ -278,11 +282,25 @@ def download_invoice(request, order_uuid):
     # Totals are taken from the order's current saved values.
     # These are recalculated by your cancellation service.
     totals = [
-        ["Subtotal", money(order.subtotal)],
-        ["Discount", f"- {money(order.discount)}"],
-        ["Shipping", money(order.shipping_charge)],
-        ["TOTAL AMOUNT", money(order.total_amount)],
+       ["Subtotal", money(order.subtotal)],
     ]
+    if order.coupon_code:
+        totals.append([
+            "Coupon Applied",
+            Paragraph(
+                escape(order.coupon_code),
+                styles["InvoiceRight"]
+            )
+        ])
+    totals.extend([
+        ["Coupon Discount", f"- {money(order.discount)}"],
+        [
+            "Shipping",
+            "FREE" if order.shipping_charge == 0
+            else money(order.shipping_charge)
+        ],
+        ["TOTAL AMOUNT", money(order.total_amount)],
+    ])
 
     totals_table = Table(
         totals,
@@ -507,29 +525,30 @@ def download_purchase_order(request, order_id):
         return f"Rs. {Decimal(value):,.2f}"
 
     product_rows = [[
-        "Product",
-        "Size",
+        "Product / Size",
         "Qty",
-        "Amount",
+        "Unit Price",
+        "Subtotal",
+        "Discount",
+        "Net Amount",
     ]]
-
-    # Include all original items, even if later cancelled
-    # or returned, so the purchase record remains complete.
+    # Include all original items regardless of status
     for item in order.items.all():
-
         product_rows.append([
             Paragraph(
-                escape(str(item.product_name)),
+                f"{escape(str(item.product_name))}<br/>"
+                f"UK {escape(str(item.size))}",
                 styles["PurchaseNormal"]
             ),
-            f"UK {item.size}",
             str(item.quantity),
+            money(item.price),
             money(item.item_total),
+            money(item.discount_amount),
+            money(item.final_amount),
         ])
-
     product_table = Table(
         product_rows,
-        colWidths=[245, 65, 55, 150],
+        colWidths=[150, 30, 80, 85, 80, 90],
         repeatRows=1,
         hAlign="LEFT",
     )
@@ -540,7 +559,7 @@ def download_purchase_order(request, order_id):
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("ALIGN", (2, 1), (-1, -1), "RIGHT"),
+        ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
         ("TOPPADDING", (0, 0), (-1, -1), 11),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 11),
         (
@@ -552,19 +571,46 @@ def download_purchase_order(request, order_id):
         ),
     ]))
 
-    elements.append(product_table)
-    elements.append(Spacer(1, 25))
-
-    # TOTAL AMOUNT - Include all items regardless of status
-    original_total = sum(
-        (item.item_total for item in order.items.all()),
+    # Calculate original purchase amounts
+    original_items = list(order.items.all())
+    original_subtotal = sum(
+        (item.item_total for item in original_items),
         Decimal("0.00")
-        )
-
-    total_data = [[
-        "TOTAL ORDER AMOUNT",
-        money(original_total)
-    ]]
+    )
+    original_discount = sum(
+        (item.discount_amount for item in original_items),
+        Decimal("0.00")
+    )
+    original_shipping = (
+        Decimal("0.00")
+        if original_subtotal >= Decimal("2500.00")
+        else Decimal("50.00")
+    )
+    original_total = (
+        original_subtotal
+        + original_shipping
+        - original_discount
+    )
+    total_data = [
+        ["Original Subtotal", money(original_subtotal)],
+    ]
+    if order.coupon_code:
+        total_data.append([
+            "Coupon Applied",
+            Paragraph(
+                escape(order.coupon_code),
+                styles["PurchaseNormal"]
+            )
+        ])
+    total_data.extend([
+        ["Coupon Discount", f"- {money(original_discount)}"],
+        [
+            "Shipping",
+            "FREE" if original_shipping == 0
+            else money(original_shipping)
+        ],
+        ["TOTAL ORDER AMOUNT", money(original_total)],
+    ])
 
     total_table = Table(
         total_data,
@@ -573,14 +619,18 @@ def download_purchase_order(request, order_id):
     )
 
     total_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), peach),
-        ("TEXTCOLOR", (0, 0), (-1, -1), brown),
-        ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, -1), 12),
-        ("ALIGN", (1, 0), (1, 0), "RIGHT"),
-        ("TOPPADDING", (0, 0), (-1, -1), 15),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 15),
-    ]))
+    ("BACKGROUND", (0, -1), (-1, -1), peach),
+    ("TEXTCOLOR", (0, 0), (-1, -1), brown),
+    ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+    ("FONTSIZE", (0, 0), (-1, -1), 10),
+    ("FONTSIZE", (0, -1), (-1, -1), 12),
+    ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ("TOPPADDING", (0, 0), (-1, -1), 10),
+    ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+    ("TOPPADDING", (0, -1), (-1, -1), 15),
+    ("BOTTOMPADDING", (0, -1), (-1, -1), 15),
+]))
 
     elements.append(total_table)
 

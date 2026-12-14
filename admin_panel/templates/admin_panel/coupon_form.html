@@ -1,0 +1,534 @@
+
+{% extends "admin_panel/admin_base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block nav_active %}coupons{% endblock %}
+{% block breadcrumb %}{{ page_title }}{% endblock %}
+{% block extra_css %}
+<style>
+    .cf-page {
+        width: 100%;
+        max-width: 1100px;
+    }
+    .cf-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--primary);
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 18px;
+    }
+    .cf-back:hover {
+        color: var(--primary-dark);
+    }
+    .cf-back .icon {
+        width: 17px;
+        height: 17px;
+    }
+    .cf-card {
+        padding: 32px;
+    }
+    .cf-card-heading {
+        padding-bottom: 22px;
+        margin-bottom: 26px;
+        border-bottom: 1px solid var(--line);
+    }
+    .cf-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 26px 30px;
+    }
+    .cf-field {
+        min-width: 0;
+    }
+    .cf-field .form-label {
+        margin-bottom: 10px;
+    }
+    .cf-required {
+        color: #dc2626;
+        margin-left: 3px;
+    }
+    .cf-help {
+        display: block;
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+    .cf-field .form-input {
+        height: 50px;
+    }
+    .cf-field input[name="coupon_code"] {
+        text-transform: uppercase;
+        font-weight: 600;
+        letter-spacing: .7px;
+    }
+.cf-field .form-input:disabled,
+.cf-field .form-input[readonly] {
+    background: #eff0f5;
+    color: var(--soft);
+    cursor: not-allowed;
+    border-color: var(--line);
+}
+    
+    .cf-field.is-disabled .form-label {
+        color: var(--soft);
+    }
+    .cf-field.has-error .form-input:not(:disabled) {
+        border-color: #ef4444;
+        background: #fffafa;
+    }
+    .cf-field.has-error .form-input:focus {
+        box-shadow: 0 0 0 4px rgba(239,68,68,.1);
+    }
+    .cf-error {
+        display: block;
+        margin: 7px 0 0;
+        color: #dc2626;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+    .cf-form-errors {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-left: 4px solid #ef4444;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 24px;
+        color: #991b1b;
+        font-size: 14px;
+    }
+    .cf-form-errors p {
+        margin: 4px 0;
+    }
+    .cf-info {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 16px 18px;
+        margin-top: 28px;
+        border: 1px solid var(--tint-2);
+        border-radius: 14px;
+        background: var(--tint);
+        color: var(--primary-dark);
+        font-size: 13px;
+        line-height: 1.7;
+    }
+    .cf-info .icon {
+        flex-shrink: 0;
+        width: 20px;
+        height: 20px;
+        margin-top: 2px;
+    }
+    .cf-info strong {
+        display: block;
+        margin-bottom: 3px;
+    }
+    .cf-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 14px;
+        padding-top: 26px;
+        margin-top: 28px;
+        border-top: 1px solid var(--line);
+    }
+    .cf-actions .btn {
+        min-width: 130px;
+    }
+    .cf-actions .btn:disabled {
+        opacity: .65;
+        cursor: not-allowed;
+        transform: none;
+    }
+    .cf-edit-code {
+        display: inline-flex;
+        padding: 6px 12px;
+        border: 1px dashed var(--primary-soft);
+        border-radius: 8px;
+        background: var(--tint);
+        color: var(--primary);
+        font-size: 13px;
+        font-weight: 700;
+        margin-top: 12px;
+    }
+    @media (max-width: 720px) {
+        .cf-grid {
+            grid-template-columns: 1fr;
+            gap: 22px;
+        }
+        .cf-card {
+            padding: 22px;
+        }
+        .cf-actions {
+            flex-direction: column-reverse;
+        }
+        .cf-actions .btn {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cf-page">
+    <a href="{% url 'admin_panel:coupon_list' %}" class="cf-back">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19 12H5M12 5l-7 7 7 7"/>
+        </svg>
+        Back to Coupons
+    </a>
+    <header class="page-head">
+        <div>
+            <p class="page-eyebrow">Sales Management</p>
+            <h1 class="page-title">{{ page_title }}</h1>
+            <p class="page-subtitle">
+                {% if is_edit %}
+                    Update your existing coupon and promotional rules.
+                {% else %}
+                    Create a new coupon to reward your customers.
+                {% endif %}
+            </p>
+            {% if is_edit %}
+                <span class="cf-edit-code">{{ coupon.coupon_code }}</span>
+            {% endif %}
+        </div>
+    </header>
+    <section class="card cf-card">
+        <div class="cf-card-heading">
+            <h2 class="card-title">Coupon Details</h2>
+            <p class="card-sub">
+                Configure the discount, eligibility and validity period.
+            </p>
+        </div>
+        <form method="POST" id="couponForm">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <div class="cf-form-errors" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            <div class="cf-grid">
+                <!-- Coupon Code -->
+                <div class="cf-field {% if form.coupon_code.errors %}has-error{% endif %}">
+                    <label class="form-label" for="{{ form.coupon_code.id_for_label }}">
+                        Coupon Code<span class="cf-required">*</span>
+                    </label>
+                    {{ form.coupon_code }}
+                    <span class="cf-help">
+                        Letters, numbers, hyphens and underscores only.
+                    </span>
+                    {% for error in form.coupon_code.errors %}
+                        <span class="cf-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                <!-- Coupon Status -->
+                <div class="cf-field {% if form.is_active.errors %}has-error{% endif %}">
+                    <label class="form-label" for="{{ form.is_active.id_for_label }}">
+                        Coupon Status<span class="cf-required">*</span>
+                    </label>
+                    {{ form.is_active }}
+                    <span class="cf-help">
+                        Enable or disable customer access to this coupon.
+                    </span>
+                    {% for error in form.is_active.errors %}
+                        <span class="cf-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                <!-- Discount Type -->
+                <div class="cf-field {% if form.discount_type.errors %}has-error{% endif %}">
+                    <label class="form-label" for="{{ form.discount_type.id_for_label }}">
+                        Discount Type<span class="cf-required">*</span>
+                    </label>
+                    {{ form.discount_type }}
+                    <span class="cf-help">
+                        Choose a percentage or flat amount discount.
+                    </span>
+                    {% for error in form.discount_type.errors %}
+                        <span class="cf-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                <!-- Discount Value -->
+                <div class="cf-field {% if form.discount_value.errors %}has-error{% endif %}">
+                    <label class="form-label" for="{{ form.discount_value.id_for_label }}">
+                        <span id="discountValueLabel">Discount Value</span>
+                        <span class="cf-required">*</span>
+                    </label>
+                    {{ form.discount_value }}
+                    <span class="cf-help" id="discountValueHelp">
+                        Enter the discount value.
+                    </span>
+                    {% for error in form.discount_value.errors %}
+                        <span class="cf-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                <!-- Minimum Order Amount -->
+                    <div class="cf-field {% if form.minimum_order_amount.errors %}has-error{% endif %}"
+                        id="minimumOrderField">
+                        <label class="form-label"
+                            for="{{ form.minimum_order_amount.id_for_label }}">
+                            Minimum Order Amount (₹)
+                            <span class="cf-required" id="minimumOrderRequired">*</span>
+                        </label>
+                        {{ form.minimum_order_amount }}
+                        <span class="cf-help" id="minimumOrderHelp">
+                            Minimum purchase amount must be ₹4,000 or above.
+                        </span>
+                        {% for error in form.minimum_order_amount.errors %}
+                            <span class="cf-error">{{ error }}</span>
+                        {% endfor %}
+                    </div>
+                <!-- Maximum Discount Amount -->
+                <div class="cf-field {% if form.maximum_discount_amount.errors %}has-error{% endif %}" id="maximumAmountField">
+                    <label class="form-label" for="{{ form.maximum_discount_amount.id_for_label }}">
+                        Maximum Discount Amount (₹)
+                    </label>
+                    {{ form.maximum_discount_amount }}
+                    <span class="cf-help" id="maximumAmountHelp">
+                        Optional maximum amount for percentage discounts.
+                    </span>
+                    {% for error in form.maximum_discount_amount.errors %}
+                        <span class="cf-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                <!-- Maximum Discount Percentage -->
+                <div class="cf-field {% if form.maximum_discount_percentage.errors %}has-error{% endif %}" id="maximumPercentageField">
+                    <label class="form-label" for="{{ form.maximum_discount_percentage.id_for_label }}">
+                        Maximum Discount Percentage (%)
+                    </label>
+                    {{ form.maximum_discount_percentage }}
+                    <span class="cf-help" id="maximumPercentageHelp">
+                        Optional percentage cap for flat discounts.
+                    </span>
+                    {% for error in form.maximum_discount_percentage.errors %}
+                        <span class="cf-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                <!-- Usage Limit -->
+                <div class="cf-field {% if form.coupon_usage_limit.errors %}has-error{% endif %}">
+                    <label class="form-label" for="{{ form.coupon_usage_limit.id_for_label }}">
+                        Coupon Usage Limit<span class="cf-required">*</span>
+                    </label>
+                    {{ form.coupon_usage_limit }}
+                    <span class="cf-help">
+                        Maximum total redemptions across all customers.
+                    </span>
+                    {% for error in form.coupon_usage_limit.errors %}
+                        <span class="cf-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                <!-- Start Date -->
+                <div class="cf-field {% if form.start_date.errors %}has-error{% endif %}">
+                    <label class="form-label" for="{{ form.start_date.id_for_label }}">
+                        Start Date<span class="cf-required">*</span>
+                    </label>
+                    {{ form.start_date }}
+                    <span class="cf-help">
+                        Date from which the coupon becomes available.
+                    </span>
+                    {% for error in form.start_date.errors %}
+                        <span class="cf-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                <!-- Expiry Date -->
+                <div class="cf-field {% if form.end_date.errors %}has-error{% endif %}">
+                    <label class="form-label" for="{{ form.end_date.id_for_label }}">
+                        Expiry Date<span class="cf-required">*</span>
+                    </label>
+                    {{ form.end_date }}
+                    <span class="cf-help">
+                        The coupon remains valid through this date.
+                    </span>
+                    {% for error in form.end_date.errors %}
+                        <span class="cf-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <!-- Discount information -->
+            <div class="cf-info">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 11v6M12 7h.01"/>
+                </svg>
+                <div>
+                    <strong id="discountInfoTitle">Coupon Eligibility</strong>
+                    <span id="discountInfoText">
+                        Customers must satisfy the minimum purchase requirement.
+                    </span>
+                </div>
+            </div>
+            <!-- Form actions -->
+            <div class="cf-actions">
+                <a href="{% url 'admin_panel:coupon_list' %}" class="btn btn-ghost">
+                    Cancel
+                </a>
+                <button type="submit" class="btn btn-primary" id="couponSubmitBtn">
+                    {% if is_edit %}
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M20 6L9 17l-5-5"/>
+                        </svg>
+                        Save Changes
+                    {% else %}
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 5v14M5 12h14"/>
+                        </svg>
+                        Add Coupon
+                    {% endif %}
+                </button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("couponForm");
+    const couponCode = document.getElementById("id_coupon_code");
+    const discountType = document.getElementById("id_discount_type");
+    const discountValue = document.getElementById("id_discount_value");
+    const maximumAmount = document.getElementById("id_maximum_discount_amount");
+    const maximumPercentage = document.getElementById("id_maximum_discount_percentage");
+    const maximumAmountField = document.getElementById("maximumAmountField");
+    const maximumPercentageField = document.getElementById("maximumPercentageField");
+    const discountValueLabel = document.getElementById("discountValueLabel");
+    const discountValueHelp = document.getElementById("discountValueHelp");
+    const maximumAmountHelp = document.getElementById("maximumAmountHelp");
+    const maximumPercentageHelp = document.getElementById("maximumPercentageHelp");
+    const infoTitle = document.getElementById("discountInfoTitle");
+    const infoText = document.getElementById("discountInfoText");
+    const startDate = document.getElementById("id_start_date");
+    const endDate = document.getElementById("id_end_date");
+    const submitBtn = document.getElementById("couponSubmitBtn");
+    const originalButtonContent = submitBtn.innerHTML;
+    const minimumOrder = document.getElementById("id_minimum_order_amount");
+    const minimumOrderField = document.getElementById("minimumOrderField");
+    const minimumOrderHelp = document.getElementById("minimumOrderHelp");
+    const minimumOrderRequired = document.getElementById("minimumOrderRequired");
+    // Convert coupon code to uppercase
+    couponCode.addEventListener("input", function () {
+        this.value = this.value.toUpperCase();
+    });
+    // Enable or disable a discount cap field
+    function setFieldState(input, container, enabled) {
+        input.disabled = !enabled;
+        container.classList.toggle("is-disabled", !enabled);
+    }
+    // Update fields based on selected discount type
+    function updateDiscountFields(clearUnused) {
+        const selectedType = discountType.value;
+        if (selectedType === "percentage") {
+            discountValueLabel.textContent = "Discount Value (%)";
+            discountValue.placeholder = "Enter percentage";
+            discountValue.max = "100";
+            discountValueHelp.textContent =
+                "Enter a percentage between 0.01 and 100.";
+            setFieldState(maximumAmount, maximumAmountField, true);
+            setFieldState(maximumPercentage, maximumPercentageField, false);
+            if (clearUnused) {
+                maximumPercentage.value = "";
+            }
+            maximumAmount.placeholder = "Optional amount";
+            maximumPercentage.placeholder = "Not applicable";
+            maximumAmountHelp.textContent =
+                "Maximum amount that can be deducted from an order.";
+            maximumPercentageHelp.textContent =
+                "Not applicable to percentage coupons.";
+            infoTitle.textContent = "Percentage Coupon";
+            infoText.textContent =
+                "Available to all eligible customers. " +
+                "The minimum purchase must be ₹4,000 or above. " +
+                "An optional maximum discount amount can limit the discount.";
+                setFieldState(minimumOrder, minimumOrderField, true);
+                minimumOrder.readOnly = false;
+                minimumOrder.min = "4000";
+                minimumOrder.required = true;
+                minimumOrderRequired.hidden = false;
+            if (clearUnused && (!minimumOrder.value || Number(minimumOrder.value) < 4000)) {
+                minimumOrder.value = "4000";
+            }
+            minimumOrderHelp.textContent =
+                "Minimum purchase amount must be ₹4,000 or above.";
+        } else if (selectedType === "fixed") {
+            discountValueLabel.textContent = "Discount Value (₹)";
+            discountValue.placeholder = "Enter flat amount";
+            discountValue.removeAttribute("max");
+            discountValueHelp.textContent =
+                "Enter the flat discount amount in rupees.";
+            setFieldState(maximumAmount, maximumAmountField, false);
+            setFieldState(maximumPercentage, maximumPercentageField, true);
+            if (clearUnused) {
+                maximumAmount.value = "";
+            }
+            maximumAmount.placeholder = "Not applicable";
+            maximumPercentage.placeholder = "Optional percentage";
+            maximumAmountHelp.textContent =
+                "Not applicable to flat amount coupons.";
+            maximumPercentageHelp.textContent =
+                "Limits the flat discount to a percentage of the order subtotal.";
+            infoTitle.textContent = "First Order Coupon";
+            infoText.textContent =
+                "Flat amount coupons are applicable only to the customer's " +
+                "first eligible order. The order subtotal must be greater than zero. " +
+                "There is no minimum purchase requirement.";
+            minimumOrder.value = "1";
+            minimumOrder.min = "1";
+            minimumOrder.required = false;
+            minimumOrderRequired.hidden = true;
+            minimumOrder.disabled = false;
+            minimumOrder.readOnly = true;
+            minimumOrderField.classList.add("is-disabled");
+            minimumOrderHelp.textContent =
+        "Minimum purchase of ₹1 for first-order coupons.";
+        } else {
+            discountValueLabel.textContent = "Discount Value";
+            discountValue.placeholder = "Enter discount value";
+            discountValue.removeAttribute("max");
+            discountValueHelp.textContent = "Select a discount type first.";
+            setFieldState(maximumAmount, maximumAmountField, false);
+            setFieldState(maximumPercentage, maximumPercentageField, false);
+            maximumAmount.placeholder = "Select discount type";
+            maximumPercentage.placeholder = "Select discount type";
+            maximumAmountHelp.textContent =
+                "Applicable only to percentage coupons.";
+            maximumPercentageHelp.textContent =
+                "Applicable only to flat amount coupons.";
+            infoTitle.textContent = "Coupon Eligibility";
+            infoText.textContent =
+                "Select a discount type to view the eligibility rules.";
+            minimumOrder.required = false;
+            minimumOrderRequired.hidden = true;
+            setFieldState(minimumOrder, minimumOrderField, false);
+            minimumOrderHelp.textContent =
+                "Select a discount type first.";
+        }
+    }
+    discountType.addEventListener("change", function () {
+        updateDiscountFields(true);
+    });
+    // Preserve existing values when loading an edit or invalid form
+    updateDiscountFields(false);
+    // Expiry date cannot be earlier than start date
+    function updateExpiryDate() {
+        if (startDate.value) {
+            endDate.min = startDate.value;
+        } else {
+            endDate.removeAttribute("min");
+        }
+    }
+    startDate.addEventListener("change", updateExpiryDate);
+    updateExpiryDate();
+    // Prevent repeated form submission
+    form.addEventListener("submit", function () {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Saving...";
+    });
+    // Restore button when navigating back
+    window.addEventListener("pageshow", function () {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalButtonContent;
+    });
+});
+</script>
+{% endblock %}

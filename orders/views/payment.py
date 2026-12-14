@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from orders.models import Order, Payment
 from django.http import JsonResponse
+from coupon.services import confirm_coupon_usage, CouponError
 logger = logging.getLogger(__name__)
 
 client = razorpay.Client(
@@ -162,6 +163,19 @@ def verify_razorpay_payment(request, order_uuid):
                     "updated_at"
                 ]
             )
+            # Confirm reserved coupon usage
+            confirm_coupon_usage(order)
+    except CouponError:
+        logger.exception("Coupon confirmation failed for order %s", order_uuid)
+        messages.warning(
+            request,
+            "Payment confirmation requires verification. "
+            "Please check your payment status before paying again."
+        )
+        return redirect(
+            "orders:payment_failure",
+            order_uuid=order_uuid
+        )
     except razorpay.errors.SignatureVerificationError:
         messages.error(
             request,
@@ -285,7 +299,7 @@ def create_razorpay_order(request, order_uuid):
                 "email": request.user.email,
                 "phone": order.phone
             })
-    except (
+    except (CouponError,
         razorpay.errors.BadRequestError,
         razorpay.errors.ServerError,
         razorpay.errors.GatewayError
@@ -378,6 +392,7 @@ def reconcile_payment(order, payment):
                 "updated_at"
             ]
         )
+        confirm_coupon_usage(order)
         return "paid"
     # PAYMENT STILL IN PROGRESS
     if any(
@@ -481,7 +496,7 @@ def check_payment_status(request, order_uuid):
                 request,
                 "Payment confirmation is pending. Please do not pay again."
             )
-    except (
+    except (CouponError,
         razorpay.errors.BadRequestError,
         razorpay.errors.ServerError,
         razorpay.errors.GatewayError

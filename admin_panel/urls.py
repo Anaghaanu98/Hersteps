@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import admin_views,categories_views,products_views,banner_views,orders_views,return_management,inventory_views
+from .views import admin_views,categories_views,products_views,banner_views,orders_views,return_management,inventory_views,coupon_management
 app_name='admin_panel'
 urlpatterns = [
     path('',admin_views.admin_login_view,name='admin_login'),
@@ -81,7 +81,13 @@ path(
     inventory_views.inventory_products,
     name="inventory_products"
 ),
-    path('logout/',admin_views.admin_logout_view,name='admin_logout')
+    path('logout/',admin_views.admin_logout_view,name='admin_logout'),
+
+    path("coupons/",coupon_management.coupon_list,name="coupon_list"),
+path("coupons/add/",coupon_management.add_coupon,name="add_coupon"),
+path("coupons/<int:coupon_id>/edit/",coupon_management.edit_coupon,name="edit_coupon"),
+path("coupons/<int:coupon_id>/toggle/",coupon_management.toggle_coupon_status,name="toggle_coupon_status"),
+path("coupons/<int:coupon_id>/delete/",coupon_management.delete_coupon,name="delete_coupon"),
 
 ]
 

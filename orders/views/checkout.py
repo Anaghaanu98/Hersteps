@@ -7,7 +7,8 @@ from django.shortcuts import render, redirect
 from wallet.services import get_or_create_wallet
 from cart.models import Cart
 from my_accounts.models import Address
-
+from coupon.models import Coupon
+from coupon.services import (validate_coupon,calculate_discount, CouponError,get_available_coupons)
 
 @login_required(login_url="login")
 def checkout_view(request):
@@ -92,18 +93,45 @@ def checkout_view(request):
     )
 
 
-    if subtotal >= Decimal("2500.00"):
-        shipping_charge = Decimal("0.00")
-    else:
-        shipping_charge = Decimal("50.00")
 
-    
+    shipping_charge = (
+        Decimal("0.00")
+        if subtotal >= Decimal("2500.00")
+        else Decimal("50.00")
+    )
+    # Coupon calculation
     discount = Decimal("0.00")
-
-    # FINAL PAYABLE AMOUNT
-
-    total_amount = (
-        subtotal + shipping_charge - discount
+    applied_coupon = None
+    applied_coupon_id = request.session.get("applied_coupon_id")
+    if applied_coupon_id:
+        try:
+            coupon = Coupon.objects.filter(
+                pk=applied_coupon_id,
+                is_deleted=False
+            ).first()
+            if not coupon:
+                raise CouponError("The applied coupon is no longer available.")
+            validate_coupon(
+                user=request.user,
+                coupon=coupon,
+                subtotal=subtotal
+            )
+            discount = calculate_discount(
+                coupon=coupon,
+                subtotal=subtotal
+            )
+            applied_coupon = coupon
+        except CouponError as error:
+            request.session.pop("applied_coupon_id", None)
+            messages.warning(
+                request,
+                f"Coupon removed: {str(error)}"
+        )
+    # Final payable amount
+    total_amount = subtotal + shipping_charge - discount
+    available_coupons = get_available_coupons(
+        user=request.user,
+        subtotal=subtotal
     )
 
     # WALLET PAYMENT
@@ -276,7 +304,8 @@ def checkout_view(request):
         "discount": discount,
         "total_amount": total_amount,
         "payment_method": "cod",
-        "coupon_enabled": False,
+        "coupon_enabled": True,
+        "applied_coupon": applied_coupon,
         "checkout_address_form": checkout_address_form,
         "address_mode": address_mode,
         "save_address": save_address,
@@ -285,6 +314,7 @@ def checkout_view(request):
         "new_delivery_address": saved_new_address,
         "wallet_balance": wallet_balance,
         "can_pay_with_wallet": can_pay_with_wallet,
+        "available_coupons": available_coupons,
     }
 
     return render(
