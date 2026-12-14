@@ -20,6 +20,9 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 import logging
 from django import forms
+from coupon.services import get_account_coupons
+
+
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
@@ -405,6 +408,16 @@ def set_default_address_view(request, address_id):
 
     return redirect("my_accounts:address_list")
 
+@login_required
+def coupons_view(request):
+    context = get_account_coupons(request.user)
+    return render(
+        request,
+        "my_accounts/coupons.html",
+        context
+    )
+
+
 def logout_view(request):
 
 
@@ -414,3 +427,4 @@ def logout_view(request):
       messages.success(request, "You have been logged out.")
       return redirect("home")
     return render(request,'my_accounts/logout.html')
+

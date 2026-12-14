@@ -1,6 +1,6 @@
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from django.db.models import Q
+from django.db.models import Q,Count,F
 from django.utils import timezone
 from coupon.models import Coupon, CouponUsage
 from orders.models import Order
@@ -15,6 +15,13 @@ def is_first_order(user):
         Order.objects.filter(user=user).exclude(order_status="cancelled").filter(
             Q(payment_method="cod") |Q(payment_status="paid")).exists())
     return not has_previous_order
+
+def has_used_percentage_coupon(user, coupon):
+    return CouponUsage.objects.filter(
+        user=user,
+        coupon=coupon,
+        status__in=["used", "reserved"]
+    ).exists()
 
 def validate_subtotal(subtotal):
     try:
@@ -60,6 +67,10 @@ def validate_coupon(user, coupon, subtotal):
             raise CouponError(
                 f"Minimum purchase of ₹{minimum_amount:.2f} "
                 "is required to apply this coupon."
+            )
+        if has_used_percentage_coupon(user, coupon):
+            raise CouponError(
+              "You have already used or reserved this coupon."
             )
     
     elif coupon.discount_type == "fixed":
@@ -280,3 +291,86 @@ def release_coupon_usage(order):
     )
     return usage
 
+def get_active_coupons():
+    today = timezone.localdate()
+    return Coupon.objects.filter(
+        is_active=True,
+        is_deleted=False,
+        start_date__lte=today,
+        end_date__gte=today
+    ).annotate(
+        allocated_count=Count(
+            "usages",
+            filter=Q(usages__status__in=["used", "reserved"])
+        )
+    ).filter(
+        allocated_count__lt=F("coupon_usage_limit")
+    ).order_by("end_date", "coupon_code")
+
+def get_available_coupons(user, subtotal):
+    subtotal = validate_subtotal(subtotal)
+    coupons = get_active_coupons()
+    available_coupons = []
+    for coupon in coupons:
+        is_eligible = False
+        reason = ""
+        discount = Decimal("0.00")
+        try:
+            validate_coupon(user, coupon, subtotal)
+            discount = calculate_discount(coupon, subtotal)
+            is_eligible = True
+        except CouponError as error:
+            reason = str(error)
+        available_coupons.append({
+            "coupon": coupon,
+            "is_eligible": is_eligible,
+            "reason": reason,
+            "discount": discount
+        })
+    available_coupons.sort(
+        key=lambda item: (
+            item["is_eligible"],
+            item["discount"]
+        ),
+        reverse=True
+    )
+    return available_coupons
+
+def get_account_coupons(user):
+    available_coupons = []
+    used_coupons = CouponUsage.objects.filter(
+        user=user,
+        status="used"
+    ).select_related(
+        "coupon", "order"
+    ).order_by("-used_at")
+    reserved_coupons = CouponUsage.objects.filter(
+        user=user,
+        status="reserved"
+    ).select_related(
+        "coupon", "order"
+    ).order_by("-created_at")
+    unavailable_coupon_ids = set(
+        CouponUsage.objects.filter(
+            user=user,
+            status__in=["used", "reserved"]
+        ).values_list("coupon_id", flat=True)
+    )
+    first_order = is_first_order(user)
+    has_reserved_flat_coupon = reserved_coupons.filter(
+        coupon__discount_type="fixed"
+    ).exists()
+    for coupon in get_active_coupons():
+        if coupon.pk in unavailable_coupon_ids:
+            continue
+        if coupon.discount_type == "fixed":
+            if not first_order or has_reserved_flat_coupon:
+                continue
+        elif coupon.discount_type != "percentage":
+            continue
+        available_coupons.append(coupon)
+    return {
+        "available_coupons": available_coupons,
+        "used_coupons": used_coupons,
+        "reserved_coupons": reserved_coupons
+    }

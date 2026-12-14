@@ -1,0 +1,981 @@
+
+{% extends "accounts/base.html" %}
+{% block title %}My Coupons | HerSteps{% endblock %}
+{% block page_class %}page--full{% endblock %}
+{% block extra_css %}
+<style>
+    /* =========================
+       MY COUPONS PAGE
+    ========================= */
+    .mc-page {
+        width: 100%;
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 36px 40px 80px;
+        color: var(--text);
+    }
+    .mc-page *,
+    .mc-page *::before,
+    .mc-page *::after {
+        box-sizing: border-box;
+    }
+    .mc-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 20px;
+        padding: 8px 12px;
+        border-radius: 999px;
+        color: var(--brown);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background .2s, transform .2s;
+    }
+    .mc-back:hover {
+        background: rgba(153, 66, 10, .08);
+        transform: translateX(-3px);
+    }
+    .mc-breadcrumb {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 24px;
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 1.2px;
+    }
+    .mc-breadcrumb a {
+        color: inherit;
+        text-decoration: none;
+    }
+    .mc-breadcrumb a:hover {
+        color: var(--brown);
+    }
+    .mc-breadcrumb strong {
+        color: var(--heading);
+    }
+    /* HERO SECTION */
+    .mc-hero {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 42px 46px;
+        margin-bottom: 32px;
+        overflow: hidden;
+        border: 1px solid #f0e1d8;
+        border-radius: 26px;
+        background:
+            radial-gradient(
+                500px 250px at 90% 0%,
+                #f0ded4 0%,
+                transparent 75%
+            ),
+            linear-gradient(
+                110deg,
+                #fffaf7,
+                #fff3ea
+            );
+        box-shadow: 0 18px 40px -26px rgba(70, 42, 25, .28);
+    }
+    .mc-hero::after {
+        content: "";
+        position: absolute;
+        top: -100px;
+        right: -80px;
+        width: 300px;
+        height: 300px;
+        border: 1px solid rgba(153, 66, 10, .12);
+        border-radius: 50%;
+        pointer-events: none;
+    }
+    .mc-hero h1 {
+        margin: 0 0 12px;
+        font-family: var(--font-serif);
+        font-size: clamp(36px, 5vw, 58px);
+        font-weight: 500;
+        line-height: 1.1;
+        text-align: left;
+        color: var(--heading);
+    }
+    .mc-hero-subtitle {
+        margin: 0 0 10px;
+        font-family: var(--font-serif);
+        font-size: 23px;
+        font-style: italic;
+        color: #75645b;
+    }
+    .mc-hero-description {
+        margin: 0;
+        color: #89776b;
+        font-size: 14px;
+        line-height: 1.7;
+    }
+    .mc-hero-icon {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        width: 110px;
+        height: 110px;
+        flex-shrink: 0;
+        border: 1px solid rgba(153, 66, 10, .10);
+        border-radius: 28px;
+        background: rgba(255, 255, 255, .65);
+        color: var(--brown);
+        transform: rotate(-8deg);
+    }
+    .mc-hero-icon svg {
+        width: 56px;
+        height: 56px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    /* COUPON TABS */
+    .mc-tabs {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 28px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid #eadbd0;
+        overflow-x: auto;
+    }
+    .mc-tab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        padding: 12px 20px;
+        border: 1px solid #eadbd0;
+        border-radius: 999px;
+        background: #fff;
+        color: #75645b;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background .2s, color .2s;
+    }
+    .mc-tab:hover {
+        background: #fdf0e6;
+        color: var(--brown);
+    }
+    .mc-tab.is-active {
+        background: var(--brown);
+        border-color: var(--brown);
+        color: #fff;
+    }
+    .mc-tab-count {
+        display: inline-grid;
+        place-items: center;
+        min-width: 22px;
+        height: 22px;
+        padding: 0 5px;
+        border-radius: 50px;
+        background: #f2e7df;
+        color: var(--brown);
+        font-size: 11px;
+    }
+    .mc-tab.is-active .mc-tab-count {
+        background: rgba(255, 255, 255, .2);
+        color: #fff;
+    }
+    .mc-panel[hidden] {
+        display: none;
+    }
+    .mc-section-title {
+        margin: 0 0 6px;
+        color: var(--heading);
+        font-family: var(--font-serif);
+        font-size: 30px;
+        font-weight: 600;
+    }
+    .mc-section-description {
+        margin: 0 0 24px;
+        color: #89776b;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+    /* COUPON GRID */
+    .mc-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px;
+    }
+    .mc-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        overflow: hidden;
+        border: 1px solid #eadbd0;
+        border-radius: 20px;
+        background: #fff;
+        box-shadow: 0 12px 28px -24px rgba(70, 42, 25, .35);
+        transition: transform .25s, box-shadow .25s;
+    }
+    .mc-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 20px 35px -22px rgba(70, 42, 25, .3);
+    }
+    .mc-card-header {
+        padding: 22px 24px;
+        background: linear-gradient(
+            120deg,
+            #fff8f3,
+            #f9e9de
+        );
+    }
+    .mc-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 18px;
+    }
+    .mc-ticket-icon {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: #f0dfd2;
+        color: var(--brown);
+        font-size: 22px;
+        font-weight: 600;
+    }
+    .mc-status {
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+    }
+    .mc-status-available {
+        background: #e5f3e9;
+        color: #267344;
+    }
+    .mc-status-used {
+        background: #edeae7;
+        color: #756b63;
+    }
+    .mc-status-reserved {
+        background: #fff0d6;
+        color: #946312;
+    }
+    .mc-discount {
+        margin: 0 0 6px;
+        font-family: var(--font-serif);
+        font-size: 38px;
+        font-weight: 600;
+        line-height: 1.1;
+        color: var(--brown);
+    }
+    .mc-discount-description {
+        margin: 0;
+        color: #89776b;
+        font-size: 13px;
+    }
+    /* COUPON CONDITIONS */
+    .mc-card-body {
+        flex: 1;
+        padding: 22px 24px;
+    }
+    .mc-condition-title {
+        margin: 0 0 14px;
+        color: var(--heading);
+        font-size: 13px;
+        font-weight: 700;
+    }
+    .mc-conditions {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .mc-conditions li {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        color: #75645b;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+    .mc-conditions li::before {
+        content: "✓";
+        color: #a87350;
+        font-weight: 600;
+        flex-shrink: 0;
+    }
+    .mc-validity {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 18px;
+        color: #94847a;
+        font-size: 12px;
+    }
+    /* COUPON CODE AND COPY BUTTON */
+    .mc-card-footer {
+        position: relative;
+        padding: 20px 24px;
+        border-top: 1px dashed #d7b9a5;
+        background: #fffaf7;
+    }
+    .mc-card-footer::before,
+    .mc-card-footer::after {
+        content: "";
+        position: absolute;
+        top: -10px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #fffaf7;
+        border: 1px solid #eadbd0;
+    }
+    .mc-card-footer::before {
+        left: -11px;
+    }
+    .mc-card-footer::after {
+        right: -11px;
+    }
+    .mc-code-row {
+        display: flex;
+        align-items: stretch;
+        gap: 10px;
+    }
+    .mc-code {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 1;
+        min-width: 0;
+        padding: 11px 8px;
+        border: 1px dashed #d7b9a5;
+        border-radius: 8px;
+        background: #fff;
+        color: var(--brown);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        overflow-wrap: anywhere;
+    }
+    .mc-copy {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 10px 14px;
+        border: 1px solid var(--brown);
+        border-radius: 8px;
+        background: var(--brown);
+        color: #fff;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: opacity .2s;
+    }
+    .mc-copy:hover {
+        opacity: .85;
+    }
+    .mc-copy svg {
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .mc-copy.is-copied {
+        background: #267344;
+        border-color: #267344;
+    }
+    .mc-copy-feedback {
+        display: block;
+        min-height: 16px;
+        margin-top: 8px;
+        color: #267344;
+        font-size: 11px;
+        text-align: right;
+    }
+    /* USED AND RESERVED COUPONS */
+    .mc-history-card .mc-card-header {
+        background: #f7f2ee;
+    }
+    .mc-history-code {
+        margin: 0;
+        color: var(--heading);
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        overflow-wrap: anywhere;
+    }
+    .mc-history-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 11px 0;
+        border-bottom: 1px solid #f1e8e1;
+        color: #75645b;
+        font-size: 13px;
+    }
+    .mc-history-row:last-child {
+        border-bottom: none;
+    }
+    .mc-history-row strong {
+        color: var(--heading);
+        font-weight: 600;
+        text-align: right;
+    }
+    .mc-history-row .mc-savings {
+        color: #267344;
+    }
+    .mc-order-link {
+        display: block;
+        color: var(--brown);
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        text-align: center;
+    }
+    .mc-order-link:hover {
+        text-decoration: underline;
+    }
+    /* EMPTY STATE */
+    .mc-empty {
+        grid-column: 1 / -1;
+        padding: 54px 20px;
+        border: 1px dashed #e5d4c8;
+        border-radius: 20px;
+        background: #fffaf7;
+        text-align: center;
+    }
+    .mc-empty-icon {
+        display: grid;
+        place-items: center;
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 18px;
+        border-radius: 20px;
+        background: #f3e5da;
+        color: var(--brown);
+        font-size: 30px;
+    }
+    .mc-empty h3 {
+        margin: 0 0 10px;
+        font-family: var(--font-serif);
+        color: var(--heading);
+        font-size: 28px;
+        font-weight: 500;
+    }
+    .mc-empty p {
+        max-width: 420px;
+        margin: 0 auto;
+        color: #89776b;
+        font-size: 14px;
+        line-height: 1.7;
+    }
+    /* INFORMATION SECTION */
+    .mc-information {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+        margin-top: 36px;
+        padding: 24px;
+        border: 1px solid #eadbd0;
+        border-radius: 16px;
+        background: #f9f1eb;
+    }
+    .mc-info-icon {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: #edddd0;
+        color: var(--brown);
+        font-weight: 700;
+    }
+    .mc-information h3 {
+        margin: 0 0 10px;
+        color: var(--heading);
+        font-size: 15px;
+        font-weight: 600;
+    }
+    .mc-information ol {
+        margin: 0;
+        padding-left: 18px;
+        color: #75645b;
+        font-size: 13px;
+        line-height: 1.9;
+    }
+    .mc-continue {
+        display: flex;
+        justify-content: center;
+        margin-top: 30px;
+    }
+    .mc-shop-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 13px 26px;
+        border-radius: 999px;
+        background: var(--brown);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: transform .2s, opacity .2s;
+    }
+    .mc-shop-button:hover {
+        transform: translateY(-2px);
+        opacity: .9;
+    }
+    /* RESPONSIVE */
+    @media (max-width: 1050px) {
+        .mc-page {
+            padding: 28px 28px 60px;
+        }
+        .mc-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+    @media (max-width: 650px) {
+        .mc-page {
+            padding: 20px 16px 50px;
+        }
+        .mc-hero {
+            padding: 28px 22px;
+            border-radius: 20px;
+        }
+        .mc-hero-icon {
+            display: none;
+        }
+        .mc-hero-subtitle {
+            font-size: 19px;
+        }
+        .mc-tabs {
+            gap: 7px;
+        }
+        .mc-tab {
+            padding: 10px 12px;
+            font-size: 12px;
+        }
+        .mc-grid {
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        .mc-card-header,
+        .mc-card-body,
+        .mc-card-footer {
+            padding: 20px;
+        }
+        .mc-information {
+            padding: 18px;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .mc-page * {
+            transition: none !important;
+        }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="mc-page">
+    <!-- BACK BUTTON -->
+    <a href="{% url 'my_accounts:my_account' %}" class="mc-back">
+        ← Back to My Account
+    </a>
+    <!-- BREADCRUMB -->
+    <div class="mc-breadcrumb">
+        <a href="{% url 'home' %}">HOME</a>
+        <span>/</span>
+        <a href="{% url 'my_accounts:my_account' %}">
+            MY ACCOUNT
+        </a>
+        <span>/</span>
+        <strong>COUPONS</strong>
+    </div>
+    <!-- HERO SECTION -->
+    <section class="mc-hero">
+        <div>
+            <h1>My Coupons</h1>
+            <p class="mc-hero-subtitle">
+                A little extra savings with every step.
+            </p>
+            <p class="mc-hero-description">
+                Discover exclusive discounts and save more
+                on your favourite footwear.
+            </p>
+        </div>
+        <div class="mc-hero-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4z"/>
+                <path d="m9 15 6-6"/>
+                <circle cx="9" cy="9" r="1"/>
+                <circle cx="15" cy="15" r="1"/>
+            </svg>
+        </div>
+    </section>
+    <!-- TABS -->
+    <div class="mc-tabs" aria-label="Coupon categories">
+        <button
+            type="button"
+            class="mc-tab is-active"
+            data-tab="available"
+            aria-controls="mc-available"
+            aria-pressed="true"
+        >
+            Available
+            <span class="mc-tab-count">
+                {{ available_coupons|length }}
+            </span>
+        </button>
+        <button
+            type="button"
+            class="mc-tab"
+            data-tab="used"
+            aria-controls="mc-used"
+            aria-pressed="false"
+        >
+            Used
+            <span class="mc-tab-count">
+                {{ used_coupons|length }}
+            </span>
+        </button>
+        <button
+            type="button"
+            class="mc-tab"
+            data-tab="reserved"
+            aria-controls="mc-reserved"
+            aria-pressed="false"
+        >
+            Reserved
+            <span class="mc-tab-count">
+                {{ reserved_coupons|length }}
+            </span>
+        </button>
+    </div>
+    <!-- AVAILABLE COUPONS -->
+    <section class="mc-panel" id="mc-available">
+        <h2 class="mc-section-title">Available Coupons</h2>
+        <p class="mc-section-description">
+            Copy a coupon code and apply it on your next
+            eligible order.
+        </p>
+        <div class="mc-grid">
+            {% for coupon in available_coupons %}
+                <article class="mc-card">
+                    <div class="mc-card-header">
+                        <div class="mc-card-top">
+                            <span class="mc-ticket-icon">%</span>
+                            <span class="mc-status mc-status-available">
+                                Available
+                            </span>
+                        </div>
+                        <h3 class="mc-discount">
+                            {% if coupon.discount_type == "percentage" %}
+                                {{ coupon.discount_value|floatformat:"-2" }}% OFF
+                            {% else %}
+                                ₹{{ coupon.discount_value|floatformat:"-2" }} OFF
+                            {% endif %}
+                        </h3>
+                        <p class="mc-discount-description">
+                            {% if coupon.discount_type == "percentage" %}
+                                Save more on your next order
+                            {% else %}
+                                A special first-order discount
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="mc-card-body">
+                        <p class="mc-condition-title">
+                            Coupon Conditions
+                        </p>
+                        <ul class="mc-conditions">
+                            {% if coupon.discount_type == "percentage" %}
+                                <li>
+                                    Minimum purchase of
+                                    ₹{{ coupon.minimum_order_amount|floatformat:"-2g" }}
+                                </li>
+                                <li>
+                                    Applicable once per customer
+                                </li>
+                                {% if coupon.maximum_discount_amount %}
+                                    <li>
+                                        Maximum discount of
+                                        ₹{{ coupon.maximum_discount_amount|floatformat:"-2g" }}
+                                    </li>
+                                {% endif %}
+                            {% else %}
+                                <li>
+                                    Applicable only on your first order
+                                </li>
+                                <li>
+                                    Minimum purchase of
+                                    ₹{{ coupon.minimum_order_amount|floatformat:"-2g" }}
+                                </li>
+                                {% if coupon.maximum_discount_percentage %}
+                                    <li>
+                                        Maximum discount of
+                                        {{ coupon.maximum_discount_percentage|floatformat:"-2" }}%
+                                        of order subtotal
+                                    </li>
+                                {% endif %}
+                            {% endif %}
+                            <li>
+                                Only one coupon per order
+                            </li>
+                        </ul>
+                        <div class="mc-validity">
+                            Valid until {{ coupon.end_date|date:"d M Y" }}
+                        </div>
+                    </div>
+                    <div class="mc-card-footer">
+                        <div class="mc-code-row">
+                            <span class="mc-code">
+                                {{ coupon.coupon_code }}
+                            </span>
+                            <button
+                                type="button"
+                                class="mc-copy"
+                                data-code="{{ coupon.coupon_code }}"
+                            >
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="8" y="8" width="12" height="12" rx="2"/>
+                                    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
+                                </svg>
+                                <span class="mc-copy-label">Copy Code</span>
+                            </button>
+                        </div>
+                        <span
+                            class="mc-copy-feedback"
+                            role="status"
+                            aria-live="polite"
+                        ></span>
+                    </div>
+                </article>
+            {% empty %}
+                <div class="mc-empty">
+                    <div class="mc-empty-icon">%</div>
+                    <h3>No available coupons</h3>
+                    <p>
+                        There are no coupons currently available
+                        for your account. Check back later for
+                        exciting discounts.
+                    </p>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+    <!-- USED COUPONS -->
+    <section class="mc-panel" id="mc-used" hidden>
+        <h2 class="mc-section-title">Used Coupons</h2>
+        <p class="mc-section-description">
+            View the coupons you have already redeemed
+            on your previous orders.
+        </p>
+        <div class="mc-grid">
+            {% for usage in used_coupons %}
+                <article class="mc-card mc-history-card">
+                    <div class="mc-card-header">
+                        <div class="mc-card-top">
+                            <span class="mc-ticket-icon">✓</span>
+                            <span class="mc-status mc-status-used">
+                                Used
+                            </span>
+                        </div>
+                        <h3 class="mc-history-code">
+                            {{ usage.coupon.coupon_code }}
+                        </h3>
+                    </div>
+                    <div class="mc-card-body">
+                        <div class="mc-history-row">
+                            <span>Order ID</span>
+                            <strong>
+                                {{ usage.order.order_number }}
+                            </strong>
+                        </div>
+                        <div class="mc-history-row">
+                            <span>Discount received</span>
+                            <strong class="mc-savings">
+                                ₹{{ usage.discount_amount|floatformat:"2g" }}
+                            </strong>
+                        </div>
+                        <div class="mc-history-row">
+                            <span>Used on</span>
+                            <strong>
+                                {{ usage.used_at|date:"d M Y" }}
+                            </strong>
+                        </div>
+                    </div>
+                    <div class="mc-card-footer">
+                        <a
+                            href="{% url 'orders:order_detail' usage.order.order_id %}"
+                            class="mc-order-link"
+                        >
+                            View Order →
+                        </a>
+                    </div>
+                </article>
+            {% empty %}
+                <div class="mc-empty">
+                    <div class="mc-empty-icon">✓</div>
+                    <h3>No used coupons</h3>
+                    <p>
+                        Coupons you redeem on your orders
+                        will appear here.
+                    </p>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+    <!-- RESERVED COUPONS -->
+    <section class="mc-panel" id="mc-reserved" hidden>
+        <h2 class="mc-section-title">Reserved Coupons</h2>
+        <p class="mc-section-description">
+            These coupons are reserved for orders
+            awaiting payment confirmation.
+        </p>
+        <div class="mc-grid">
+            {% for usage in reserved_coupons %}
+                <article class="mc-card mc-history-card">
+                    <div class="mc-card-header">
+                        <div class="mc-card-top">
+                            <span class="mc-ticket-icon">%</span>
+                            <span class="mc-status mc-status-reserved">
+                                Reserved
+                            </span>
+                        </div>
+                        <h3 class="mc-history-code">
+                            {{ usage.coupon.coupon_code }}
+                        </h3>
+                    </div>
+                    <div class="mc-card-body">
+                        <div class="mc-history-row">
+                            <span>Order ID</span>
+                            <strong>
+                                {{ usage.order.order_number }}
+                            </strong>
+                        </div>
+                        <div class="mc-history-row">
+                            <span>Reserved discount</span>
+                            <strong class="mc-savings">
+                                ₹{{ usage.discount_amount|floatformat:"2g" }}
+                            </strong>
+                        </div>
+                        <div class="mc-history-row">
+                            <span>Reserved on</span>
+                            <strong>
+                                {{ usage.created_at|date:"d M Y" }}
+                            </strong>
+                        </div>
+                        <div class="mc-history-row">
+                            <span>Payment</span>
+                            <strong>
+                                {{ usage.order.get_payment_status_display }}
+                            </strong>
+                        </div>
+                    </div>
+                    <div class="mc-card-footer">
+                        <a
+                            href="{% url 'orders:order_detail' usage.order.order_id %}"
+                            class="mc-order-link"
+                        >
+                            View Order →
+                        </a>
+                    </div>
+                </article>
+            {% empty %}
+                <div class="mc-empty">
+                    <div class="mc-empty-icon">%</div>
+                    <h3>No reserved coupons</h3>
+                    <p>
+                        Coupons reserved for orders awaiting
+                        payment confirmation will appear here.
+                    </p>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+    <!-- HOW TO USE COUPONS -->
+    <section class="mc-information">
+        <span class="mc-info-icon">i</span>
+        <div>
+            <h3>How to use your coupons</h3>
+            <ol>
+                <li>Choose an available coupon and copy its code.</li>
+                <li>Add your favourite products to the cart.</li>
+                <li>Make sure your purchase meets the coupon conditions.</li>
+                <li>Enter the coupon code during checkout.</li>
+                <li>Enjoy your savings and complete your order.</li>
+            </ol>
+        </div>
+    </section>
+    <div class="mc-continue">
+        <a href="{% url 'shop' %}" class="mc-shop-button">
+            Continue Shopping →
+        </a>
+    </div>
+</div>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const tabs = document.querySelectorAll(".mc-tab");
+        const panels = document.querySelectorAll(".mc-panel");
+        tabs.forEach(function (tab) {
+            tab.addEventListener("click", function () {
+                const selectedTab = tab.dataset.tab;
+                tabs.forEach(function (item) {
+                    item.classList.remove("is-active");
+                    item.setAttribute("aria-pressed", "false");
+                });
+                tab.classList.add("is-active");
+                tab.setAttribute("aria-pressed", "true");
+                panels.forEach(function (panel) {
+                    panel.hidden = panel.id !== "mc-" + selectedTab;
+                });
+            });
+        });
+        const copyButtons = document.querySelectorAll(".mc-copy");
+        copyButtons.forEach(function (button) {
+            let resetTimer;
+            button.addEventListener("click", async function () {
+                const code = button.dataset.code;
+                const label = button.querySelector(".mc-copy-label");
+                const footer = button.closest(".mc-card-footer");
+                const feedback = footer.querySelector(".mc-copy-feedback");
+                clearTimeout(resetTimer);
+                try {
+                    await navigator.clipboard.writeText(code);
+                    label.textContent = "Copied!";
+                    button.classList.add("is-copied");
+                    feedback.textContent = "Coupon code copied successfully.";
+                } catch (error) {
+                    label.textContent = "Copy Code";
+                    button.classList.remove("is-copied");
+                    feedback.textContent = "Please select and copy the code manually.";
+                }
+                resetTimer = setTimeout(function () {
+                    label.textContent = "Copy Code";
+                    button.classList.remove("is-copied");
+                    feedback.textContent = "";
+                }, 10000);
+            });
+        });
+    });
+</script>
+{% endblock %}

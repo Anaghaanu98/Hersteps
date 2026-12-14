@@ -8,7 +8,7 @@ from wallet.services import get_or_create_wallet
 from cart.models import Cart
 from my_accounts.models import Address
 from coupon.models import Coupon
-from coupon.services import (validate_coupon,calculate_discount, CouponError)
+from coupon.services import (validate_coupon,calculate_discount, CouponError,get_available_coupons)
 
 @login_required(login_url="login")
 def checkout_view(request):
@@ -129,7 +129,10 @@ def checkout_view(request):
         )
     # Final payable amount
     total_amount = subtotal + shipping_charge - discount
-
+    available_coupons = get_available_coupons(
+        user=request.user,
+        subtotal=subtotal
+    )
 
     # WALLET PAYMENT
 
@@ -311,6 +314,7 @@ def checkout_view(request):
         "new_delivery_address": saved_new_address,
         "wallet_balance": wallet_balance,
         "can_pay_with_wallet": can_pay_with_wallet,
+        "available_coupons": available_coupons,
     }
 
     return render(
