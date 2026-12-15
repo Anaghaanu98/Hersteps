@@ -1036,6 +1036,54 @@
             font-size: 30px;
         }
     }
+    /* Offer pricing */
+.cart-product-prices {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.cart-original-price {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.cart-offer-percentage {
+    padding: 4px 7px;
+    border-radius: 999px;
+    background: var(--brown);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+.cart-product-prices [hidden] {
+    display: none !important;
+}
+.cart-line-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--body-soft);
+}
+.cart-line-total strong {
+    color: var(--brown);
+    font-size: 16px;
+    font-weight: 800;
+}
+.cart-summary-row .cart-discount-value {
+    color: #267342;
+}
+@media (max-width: 600px) {
+    .cart-product-prices {
+        justify-content: flex-start;
+    }
+}
 
     @media (prefers-reduced-motion: reduce) {
         .cart-page::before,
@@ -1102,7 +1150,7 @@
                         data-quantity-url="{% url 'cart:update_quantity' %}"
                         data-size-url="{% url 'cart:change_size' %}"
                         data-remove-url="{% url 'cart:remove_item' %}"
-                        data-stock-valid="{% if product.is_active and product.category.is_active and item.variant.stock > 0 and item.quantity <= item.variant.stock %}true{% else %}false{% endif %}"
+                        data-stock-valid="{% if product.is_active and product.category.is_active and item.variant.stock > 0 and item.quantity <= item.variant.stock %}{% if item.variant.stock < 10 and item.quantity > 4 %}false{% else %}true{% endif %}{% else %}false{% endif %}"
                         data-variant-stock="{{ item.variant.stock }}"
                         data-product-available="{% if product.is_active and product.category.is_active %}true{% else %}false{% endif %}"
                         >
@@ -1143,9 +1191,19 @@
                                 </p>
                             </div>
 
-                            <span class="cart-product-price">
-                                ₹{{ product.price|floatformat:2 }}
-                            </span>
+                            <div class="cart-product-prices">
+    <span class="cart-product-price">
+        ₹{{ item.final_unit_price|floatformat:2 }}
+    </span>
+    <del class="cart-original-price"
+        {% if not product.pricing.has_offer %}hidden{% endif %}>
+        ₹{{ item.original_unit_price|floatformat:2 }}
+    </del>
+    <span class="cart-offer-percentage"
+        {% if not product.pricing.has_offer %}hidden{% endif %}>
+        {{ product.pricing.discount_percentage|floatformat:"-2" }}% OFF
+    </span>
+</div>
 
                         </div>
 
@@ -1237,7 +1295,12 @@
                                 </div>
 
                         </div>
-
+                         <div class="cart-line-total">
+    <span>Item Total</span>
+    <strong class="cart-item-total">
+        ₹{{ item.item_total|floatformat:2 }}
+    </strong>
+</div>
                         <div class="cart-product-bottom">
 
                             {% if not product.is_active or not product.category.is_active %}
@@ -1355,26 +1418,27 @@
             </h2>
 
             <div class="cart-summary-row">
-                <span>Subtotal (<span id="summaryItemCount">{{ cart_count }}</span> items)</span>
-                <strong id="cartSubtotal">
-                    ₹{{ subtotal|floatformat:2 }}
-                </strong>
-            </div>
-
-           
-
-            
-           
-
-            
-
-            <div class="cart-summary-divider"></div>
-
-            <div class="cart-summary-total">
-                <span>Subtotal</span>
-                <strong id ='cartTotal'>₹{{ subtotal|floatformat:2 }}</strong>
-            </div>
-
+    <span>
+        Original Subtotal
+        (<span id="summaryItemCount">{{ cart_count }}</span> items)
+    </span>
+    <strong id="cartSubtotal">
+        ₹{{ original_subtotal|floatformat:2 }}
+    </strong>
+</div>
+<div class="cart-summary-row">
+    <span>Offer Discount</span>
+    <strong id="cartOfferDiscount" class="cart-discount-value">
+        −₹{{ offer_discount|floatformat:2 }}
+    </strong>
+</div>
+<div class="cart-summary-divider"></div>
+<div class="cart-summary-total">
+    <span>Subtotal</span>
+    <strong id="cartTotal">
+        ₹{{ subtotal|floatformat:2 }}
+    </strong>
+</div>
             
 
            <button
@@ -1697,6 +1761,35 @@ function isBlockedCartProduct(card) {
             maximumFractionDigits: 2
         });
     }
+    function updateItemPrices(data) {
+    if (!data.item_prices) return;
+    cartItemsContainer.querySelectorAll(".cart-item")
+        .forEach(card => {
+            const pricing = data.item_prices[card.dataset.cartUuid];
+            if (!pricing) return;
+            const price = card.querySelector(".cart-product-price");
+            const originalPrice = card.querySelector(".cart-original-price");
+            const offerPercentage = card.querySelector(".cart-offer-percentage");
+            const itemTotal = card.querySelector(".cart-item-total");
+            if (price) {
+                price.textContent = formatPrice(pricing.final_unit_price);
+            }
+            if (originalPrice) {
+                originalPrice.textContent = formatPrice(
+                    pricing.original_unit_price
+                );
+                originalPrice.hidden = !pricing.has_offer;
+            }
+            if (offerPercentage) {
+                offerPercentage.textContent =
+                    Number(pricing.discount_percentage) + "% OFF";
+                offerPercentage.hidden = !pricing.has_offer;
+            }
+            if (itemTotal) {
+                itemTotal.textContent = formatPrice(pricing.item_total);
+            }
+        });
+}
    function updateCheckoutAvailability() {
 
     const checkoutButton = document.getElementById(
@@ -1737,69 +1830,62 @@ checkoutButton.setAttribute(
         hasStockIssues ? "flex" : "none";
 }
 }
-    // Update order summary and navbar
     function updateTotals(data) {
-
-        const subtotal = document.getElementById("cartSubtotal");
-        const total = document.getElementById("cartTotal");
-        const itemCount = document.getElementById("cartItemCount");
-        const summaryCount = document.getElementById("summaryItemCount");
-
-        if (subtotal) {
-            subtotal.textContent = formatPrice(data.subtotal);
-        }
-
-        if (total) {
-            total.textContent = formatPrice(data.subtotal);
-        }
-
-        if (itemCount) {
-            itemCount.textContent =
-                data.cart_count + (
-                    data.cart_count === 1 ? " item" : " items"
-                );
-        }
-
-        if (summaryCount) {
-            summaryCount.textContent = data.cart_count;
-        }
-
-        // Reuse existing base.html function
-        if (typeof window.updateCartCount === "function") {
-            window.updateCartCount(data.cart_count);
-        }
-        updateCheckoutAvailability();
+    const subtotal = document.getElementById("cartSubtotal");
+    const offerDiscount = document.getElementById("cartOfferDiscount");
+    const total = document.getElementById("cartTotal");
+    const itemCount = document.getElementById("cartItemCount");
+    const summaryCount = document.getElementById("summaryItemCount");
+    if (subtotal) {
+        subtotal.textContent = formatPrice(data.original_subtotal);
     }
+    if (offerDiscount) {
+        offerDiscount.textContent = "−" + formatPrice(data.offer_discount);
+    }
+    if (total) {
+        total.textContent = formatPrice(data.subtotal);
+    }
+    if (itemCount) {
+        itemCount.textContent =
+            data.cart_count + (
+                data.cart_count === 1 ? " item" : " items"
+            );
+    }
+    if (summaryCount) {
+        summaryCount.textContent = data.cart_count;
+    }
+    if (typeof window.updateCartCount === "function") {
+        window.updateCartCount(data.cart_count);
+    }
+    updateItemPrices(data);
+    updateCheckoutAvailability();
+}
 
 const proceedCheckoutBtn = document.getElementById(
     "proceedCheckoutBtn"
 );
 
 if (proceedCheckoutBtn) {
-
     proceedCheckoutBtn.addEventListener("click", function (event) {
-    
         if (hasBlockedCartProducts()) {
             event.preventDefault();
             showUnavailableModal();
             return;
         }
-        window.location.href = this.dataset.checkoutUrl;
-        // Preserve the existing checkout restriction for stock issues
         const hasInvalidItems = Array.from(
             cartItemsContainer.querySelectorAll(".cart-item")
         ).some(card => card.dataset.stockValid === "false");
-
         if (hasInvalidItems) {
             event.preventDefault();
+            showCartMessage(
+                "Please resolve the stock issues before proceeding to checkout.",
+                "error"
+            );
             return;
         }
-
-        // Keep your existing successful checkout action here
-        // when you implement or connect the checkout page.
+        window.location.href = this.dataset.checkoutUrl;
     });
 }
-
     // Display empty cart without reloading
     function showEmptyCart() {
 
@@ -2013,11 +2099,12 @@ if (action === "increase") {
         // Update stock validity after successful quantity change
         const availableStock = Number(card.dataset.variantStock);
 
-        card.dataset.stockValid = (
-            card.dataset.productAvailable === "true" &&
-            availableStock > 0 &&
-            data.quantity <= availableStock
-        ) ? "true" : "false";
+card.dataset.stockValid = (
+    card.dataset.productAvailable === "true" &&
+    availableStock > 0 &&
+    data.quantity <= availableStock &&
+    !(availableStock < 10 && data.quantity > 4)
+) ? "true" : "false";
 
         updateTotals(data);
 

@@ -113,6 +113,23 @@
     .rp-message[hidden] {
         display: none;
     }
+    .rp-row strong.rp-discount {
+    color: #228b5b;
+}
+.rp-savings {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    margin: 10px 0 12px;
+    background: #edf7ee;
+    border-radius: 12px;
+    color: #228b5b;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+}
     @media (max-width: 600px) {
         .rp-card {
             padding: 30px 20px;
@@ -130,21 +147,59 @@
             You're just one step away from your favourite footwear.
         </p>
         <div class="rp-receipt">
-            <div class="rp-row">
-                <span>Order ID</span>
-                <strong>{{ order.order_number }}</strong>
-            </div>
-            <div class="rp-row">
-                <span>Payment Method</span>
-                <strong>Razorpay</strong>
-            </div>
-            <div class="rp-row">
-                <span>Amount Payable</span>
-                <strong class="rp-amount">
-                    ₹{{ order.total_amount|floatformat:2 }}
-                </strong>
-            </div>
-        </div>
+    <div class="rp-row">
+        <span>Order ID</span>
+        <strong>{{ order.order_number }}</strong>
+    </div>
+    <div class="rp-row">
+        <span>Payment Method</span>
+        <strong>Razorpay</strong>
+    </div>
+    <div class="rp-row">
+        <span>Original Subtotal</span>
+        <strong>₹{{ order.original_subtotal|floatformat:2 }}</strong>
+    </div>
+    {% if order.offer_discount > 0 %}
+    <div class="rp-row">
+        <span>Offer Discount</span>
+        <strong class="rp-discount">
+            -₹{{ order.offer_discount|floatformat:2 }}
+        </strong>
+    </div>
+    <div class="rp-row">
+        <span>Subtotal After Offers</span>
+        <strong>₹{{ order.subtotal|floatformat:2 }}</strong>
+    </div>
+    {% endif %}
+    {% if order.discount > 0 %}
+    <div class="rp-row">
+        <span>Coupon Discount</span>
+        <strong class="rp-discount">
+            -₹{{ order.discount|floatformat:2 }}
+        </strong>
+    </div>
+    {% endif %}
+    <div class="rp-row">
+        <span>Delivery Charge</span>
+        {% if order.shipping_charge == 0 %}
+        <strong class="rp-discount">FREE</strong>
+        {% else %}
+        <strong>₹{{ order.shipping_charge|floatformat:2 }}</strong>
+        {% endif %}
+    </div>
+    <div class="rp-row">
+        <span>Amount Payable</span>
+        <strong class="rp-amount">
+            ₹{{ order.total_amount|floatformat:2 }}
+        </strong>
+    </div>
+    {% if order.total_savings > 0 %}
+    <div class="rp-savings">
+        <i class="fa-solid fa-tag"></i>
+        You saved ₹{{ order.total_savings|floatformat:2 }} on this order!
+    </div>
+    {% endif %}
+</div>
         <div id="paymentMessage"
              class="rp-message"
              role="status"

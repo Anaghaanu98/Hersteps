@@ -9,6 +9,7 @@ from cart.models import Cart
 from my_accounts.models import Address
 from coupon.models import Coupon
 from coupon.services import (validate_coupon,calculate_discount, CouponError,get_available_coupons)
+from cart.services import with_cart_offers, calculate_cart_pricing
 
 @login_required(login_url="login")
 def checkout_view(request):
@@ -16,20 +17,12 @@ def checkout_view(request):
     # FETCH USER CART ITEMS
 
     cart_items = list(
-        Cart.objects.filter(
-            user=request.user
-        )
-        .select_related(
-            "variant",
-            "variant__product",
-            "variant__product__category"
-        )
-        .prefetch_related(
-            "variant__product__images"
-        )
+    with_cart_offers(
+        Cart.objects.filter(user=request.user)
+        .prefetch_related("variant__product__images")
         .order_by("-created_at")
     )
-
+)
     if not cart_items:
         messages.error(
             request,
@@ -80,18 +73,13 @@ def checkout_view(request):
             )
             return redirect("cart:page")
 
-        
-        item.item_total = (
-            product.price * item.quantity
-        )
 
     
 
-    subtotal = sum(
-        (item.item_total for item in cart_items),
-        Decimal("0.00")
-    )
-
+    pricing = calculate_cart_pricing(cart_items)
+    original_subtotal = pricing["original_subtotal"]
+    offer_discount = pricing["offer_discount"]
+    subtotal = pricing["subtotal"]
 
 
     shipping_charge = (
@@ -129,6 +117,7 @@ def checkout_view(request):
         )
     # Final payable amount
     total_amount = subtotal + shipping_charge - discount
+    total_savings = offer_discount + discount
     available_coupons = get_available_coupons(
         user=request.user,
         subtotal=subtotal
@@ -315,6 +304,9 @@ def checkout_view(request):
         "wallet_balance": wallet_balance,
         "can_pay_with_wallet": can_pay_with_wallet,
         "available_coupons": available_coupons,
+        "original_subtotal": original_subtotal,
+        "offer_discount": offer_discount,
+        "total_savings": total_savings,
     }
 
     return render(

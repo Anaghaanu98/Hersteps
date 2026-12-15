@@ -633,6 +633,75 @@
     color: #9ca3af;
     text-decoration: line-through;
 }
+.od-unit-prices {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.od-final-unit-price {
+    color: #99420a;
+    font-size: 16px;
+    font-weight: 700;
+}
+.od-original-unit-price {
+    color: #897d75;
+    font-size: 12px;
+}
+.od-offer-percentage {
+    background: #99420a;
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+}
+.od-unit-label {
+    font-size: 11px;
+    color: #897d75;
+}
+.od-item-pricing {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0;
+}
+.od-pricing-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    margin: 6px 0;
+}
+.od-offer-saving,
+.od-offer-saving strong {
+    color: #16803d;
+}
+.od-final-item-amount {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed #e6d5c8;
+    font-size: 14px;
+    font-weight: 600;
+}
+.od-final-item-amount strong {
+    color: #99420a;
+    font-size: 19px;
+}
+.od-savings-box {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 12px;
+    background: #edf7ee;
+    color: #16803d;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+}
     .od-modal-overlay.is-visible .od-modal { transform: translateY(0) scale(1); }
     .od-modal-icon { width: 66px; height: 66px; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #fef2f2; color: #a32d22; font-size: 27px; }
     .od-modal h2 { margin: 0 0 12px; font-family: var(--font-serif); font-size: 32px; color: #231915; }
@@ -817,7 +886,20 @@
 
                 <div class="od-row">
     <span>Subtotal</span>
-    <strong>₹{{ order.subtotal|floatformat:2 }}</strong>
+   |<div class="od-pricing-row">
+    <span>Original Subtotal</span>
+    <strong>₹{{ order.original_subtotal|floatformat:2 }}</strong>
+</div>
+{% if order.offer_discount > 0 %}
+    <div class="od-pricing-row od-offer-saving">
+        <span>Offer Discount</span>
+        <strong>−₹{{ order.offer_discount|floatformat:2 }}</strong>
+    </div>
+    <div class="od-pricing-row">
+        <span>Subtotal After Offers</span>
+        <strong>₹{{ order.subtotal|floatformat:2 }}</strong>
+    </div>
+{% endif %}
 </div>
 {% if order.coupon_code %}
 <div class="od-row">
@@ -850,7 +932,12 @@
                     <strong>₹{{ order.total_amount }}</strong>
                 </div>
             </div>
-
+            {% if order.total_savings > 0 %}
+    <div class="od-savings-box">
+        You saved ₹{{ order.total_savings|floatformat:2 }}
+        on this order!
+    </div>
+{% endif %}
         </div>
 
         {% if order.order_status == "delivered" %}
@@ -892,30 +979,49 @@
                 <div class="od-item-main">
                     <div class="od-item-top">
                         <h3 class="od-item-name">{{ item.product_name }}</h3>
-
-                        <span class="od-item-total
-                        {% if item.status == 'cancelled' %}od-price-cancelled{% endif %}">
-                        {% if item.discount_amount > 0 %}
-                            ₹{{ item.final_amount|floatformat:2 }}
-                        {% else %}
-                            ₹{{ item.item_total|floatformat:2 }}
-                        {% endif %}
-                    </span>
-                    </div>
-                     {% if item.discount_amount > 0 %}
-                        <div class="od-item-discount">
-                            <span class="od-original-price">
-                                ₹{{ item.item_total|floatformat:2 }}
-                            </span>
-                            <span class="od-discount-text">
-                                Coupon discount: −₹{{ item.discount_amount|floatformat:2 }}
-                            </span>
-                        </div>
-                        {% endif %}
+                        <div class="od-item-pricing">
+    {% if item.has_offer or item.discount_amount > 0 %}
+        <div class="od-pricing-row">
+            <span>Original Total</span>
+            <del>₹{{ item.original_item_total|floatformat:2 }}</del>
+        </div>
+    {% endif %}
+    {% if item.has_offer %}
+        <div class="od-pricing-row od-offer-saving">
+            <span>Offer Discount</span>
+            <span>−₹{{ item.offer_discount_amount|floatformat:2 }}</span>
+        </div>
+    {% endif %}
+    {% if item.discount_amount > 0 %}
+        <div class="od-pricing-row od-offer-saving">
+            <span>Coupon Discount</span>
+            <span>−₹{{ item.discount_amount|floatformat:2 }}</span>
+        </div>
+    {% endif %}
+    <div class="od-final-item-amount">
+        <span>Final Amount</span>
+        <strong {% if item.status == "cancelled" %}style="text-decoration: line-through;"{% endif %}>
+            ₹{{ item.final_amount|floatformat:2 }}
+        </strong>
+    </div>
+</div>
                         <div class="od-meta">
                         <span class="od-chip">Size: UK {{ item.size }}</span>
                         <span>Quantity: {{ item.quantity }}</span>
-                        <span>Price: ₹{{ item.price }}</span>
+                        <span class="od-unit-prices">
+    <span class="od-final-unit-price">
+        ₹{{ item.price|floatformat:2 }}
+    </span>
+    {% if item.has_offer %}
+        <del class="od-original-unit-price">
+            ₹{{ item.original_price|floatformat:2 }}
+        </del>
+        <span class="od-offer-percentage">
+            {{ item.offer_percentage|floatformat:"-2" }}% OFF
+        </span>
+    {% endif %}
+    <span class="od-unit-label">per unit</span>
+</span>
                     </div>
 
                     <span class="od-pill" data-status="{{ item.status|lower }}">

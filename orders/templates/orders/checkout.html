@@ -1040,7 +1040,52 @@
     color: #8c7b70;
     font-size: 14px;
 }
-
+/* Offer pricing */
+.co-unit-prices {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 9px;
+    margin-top: 12px;
+}
+.co-final-unit-price {
+    color: var(--brown);
+    font-size: 15px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+.co-original-unit-price {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.co-offer-percentage {
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--brown);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.co-summary-row .co-offer-discount {
+    color: #267342;
+}
+#openCouponModal {
+    margin-bottom: 24px;
+}
+@media (max-width: 600px) {
+    .co-final-unit-price {
+        font-size: 13px;
+    }
+    .co-original-unit-price {
+        font-size: 11px;
+    }
+    .co-offer-percentage {
+        font-size: 9px;
+    }
+}
 
     /* ---------- Animations ---------- */
 
@@ -1183,15 +1228,29 @@
                             {% endif %}
                         {% endwith %}
 
-                        <div>
-                            <h3 class="co-item-name">{{ item.variant.product.name }}</h3>
-                            <div class="co-item-meta">
-                                <span class="co-chip">UK {{ item.variant.size }}</span>
-                                <span class="co-chip">Qty: {{ item.quantity }}</span>
-                            </div>
-                        </div>
-
-                        <span class="co-item-price">₹{{ item.item_total|floatformat:2 }}</span>
+                       <div>
+    <h3 class="co-item-name">{{ item.variant.product.name }}</h3>
+    <div class="co-item-meta">
+        <span class="co-chip">UK {{ item.variant.size }}</span>
+        <span class="co-chip">Qty: {{ item.quantity }}</span>
+    </div>
+    <div class="co-unit-prices">
+        <span class="co-final-unit-price">
+            ₹{{ item.final_unit_price|floatformat:2 }}
+        </span>
+        {% if item.variant.product.pricing.has_offer %}
+            <del class="co-original-unit-price">
+                ₹{{ item.original_unit_price|floatformat:2 }}
+            </del>
+            <span class="co-offer-percentage">
+                {{ item.variant.product.pricing.discount_percentage|floatformat:"-2" }}% OFF
+            </span>
+        {% endif %}
+    </div>
+</div>
+<span class="co-item-price">
+    ₹{{ item.item_total|floatformat:2 }}
+</span>
 
                     </article>
                     {% endfor %}
@@ -1505,41 +1564,49 @@
                 </button>
 
                 <!-- Totals -->
-                <div class="co-summary-row">
-                    <span>Subtotal</span>
-                    <strong>₹{{ subtotal|floatformat:2 }}</strong>
-                </div>
-
-                <div class="co-summary-row">
-                    <span>Delivery</span>
-                    {% if shipping_charge == 0 %}
-                        <strong class="co-free">FREE</strong>
-                    {% else %}
-                        <strong>₹{{ shipping_charge|floatformat:2 }}</strong>
-                    {% endif %}
-                </div>
-
-                            {% if applied_coupon %}
-                    <div class="co-summary-row">
-                        <span>Coupon discount</span>
-                        <strong class="co-coupon-discount">
-                            − ₹{{ discount|floatformat:2 }}
-                        </strong>
-                    </div>
-                {% endif %}
-
-                <div class="co-summary-divider"></div>
-
-                <div class="co-summary-total">
-                    <span>Total</span>
-                    <strong>₹{{ total_amount|floatformat:2 }}</strong>
-                </div>
-                {% if applied_coupon %}
-                <div class="co-coupon-total-saving">
-                    <i class="fa-solid fa-tag"></i>
-                    You saved ₹{{ discount|floatformat:2 }} on this order!
-                </div>
-            {% endif %}
+<div class="co-summary-row">
+    <span>Original Subtotal</span>
+    <strong>₹{{ original_subtotal|floatformat:2 }}</strong>
+</div>
+{% if offer_discount > 0 %}
+    <div class="co-summary-row">
+        <span>Offer Discount</span>
+        <strong class="co-offer-discount">
+            − ₹{{ offer_discount|floatformat:2 }}
+        </strong>
+    </div>
+    <div class="co-summary-row">
+        <span>Subtotal After Offers</span>
+        <strong>₹{{ subtotal|floatformat:2 }}</strong>
+    </div>
+{% endif %}
+{% if applied_coupon %}
+    <div class="co-summary-row">
+        <span>Coupon Discount</span>
+        <strong class="co-coupon-discount">
+            − ₹{{ discount|floatformat:2 }}
+        </strong>
+    </div>
+{% endif %}
+<div class="co-summary-row">
+    <span>Delivery</span>
+    {% if shipping_charge == 0 %}
+        <strong class="co-free">FREE</strong>
+    {% else %}
+        <strong>₹{{ shipping_charge|floatformat:2 }}</strong>
+    {% endif %}
+</div>
+<div class="co-summary-divider"></div>
+<div class="co-summary-total">
+    <span>Total</span>
+    <strong>₹{{ total_amount|floatformat:2 }}</strong>
+</div>
+{% if total_savings > 0 %}
+    <div class="co-coupon-total-saving">
+        <i class="fa-solid fa-tag"></i>
+        You saved ₹{{ total_savings|floatformat:2 }} on this order!
+    </div>
+{% endif %}
             </section>
 
             <!-- Payment Method -->
@@ -1640,6 +1707,9 @@
           action="{% url 'orders:place_order' %}"
           id="placeOrderForm">
         {% csrf_token %}
+        <input type="hidden"
+       name="expected_total"
+       value="{{ total_amount|floatformat:'2u' }}">
         <button type="submit"
                 class="co-order-btn"
                 id="placeOrderBtn">
@@ -1692,9 +1762,9 @@
                 </div>
                 {% if item.coupon.discount_type == "percentage" %}
                     <p class="co-coupon-condition">
-                        Minimum purchase:
-                        ₹{{ item.coupon.minimum_order_amount|floatformat:"-2" }}
-                    </p>
+    Minimum purchase after offers:
+    ₹{{ item.coupon.minimum_order_amount|floatformat:"-2" }}
+</p>
                     <p class="co-coupon-condition">
                         Applicable once per customer
                     </p>
@@ -1712,7 +1782,7 @@
                         <p class="co-coupon-condition">
                             Maximum discount:
                             {{ item.coupon.maximum_discount_percentage|floatformat:"-2" }}%
-                            of cart subtotal
+                            of subtotal after offers
                         </p>
                     {% endif %}
                 {% endif %}

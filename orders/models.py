@@ -57,6 +57,16 @@ class Order(models.Model):
     state = models.CharField(max_length=100)
     pincode = models.CharField(max_length=10)
 
+    original_subtotal = models.DecimalField(
+    max_digits=10,
+    decimal_places=2,
+    default=Decimal("0.00")
+)
+    offer_discount = models.DecimalField(
+    max_digits=10,
+    decimal_places=2,
+    default=Decimal("0.00")
+)
     subtotal = models.DecimalField(
         max_digits=10,
         decimal_places=2
@@ -106,9 +116,21 @@ class Order(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     
-
-    class Meta:
-        ordering = ["-created_at"]
+class Meta:
+    ordering = ["-created_at"]
+    constraints = [
+        models.CheckConstraint(
+            condition=Q(original_subtotal__gte=0),
+            name="order_original_subtotal_non_negative"
+        ),
+        models.CheckConstraint(
+            condition=(
+                Q(offer_discount__gte=0) &
+                Q(offer_discount__lte=F("original_subtotal"))
+            ),
+            name="order_valid_offer_discount"
+        )
+    ]
     @property
     def order_number(self):
     
@@ -117,8 +139,15 @@ class Order(models.Model):
     def __str__(self):
         return f"Order {self.order_id}"
 
+    @property
+    def total_savings(self):
+     return self.offer_discount + self.discount
 class OrderItem(models.Model):
 
+    OFFER_TYPE_CHOICES = [
+    ("product", "Product Offer"),
+    ("category", "Category Offer"),
+    ]
     order = models.ForeignKey(
         Order,
         on_delete=models.CASCADE,
@@ -141,6 +170,31 @@ class OrderItem(models.Model):
 
     quantity = models.PositiveIntegerField(
         validators=[MinValueValidator(1)]
+    )
+
+    original_price = models.DecimalField(
+    max_digits=10,
+    decimal_places=2,
+    default=Decimal("0.00")
+)
+    offer_name = models.CharField(
+        max_length=100,
+        blank=True
+    )
+    offer_type = models.CharField(
+        max_length=20,
+        choices=OFFER_TYPE_CHOICES,
+        blank=True
+    )
+    offer_percentage = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal("0.00")
+    )
+    offer_discount_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00")
     )
 
     price = models.DecimalField(
@@ -188,15 +242,45 @@ class OrderItem(models.Model):
             blank=True
         )
     class Meta:
-        constraints = [
-            models.CheckConstraint(
-                condition=(
-                    Q(discount_amount__gte=0) &
-                    Q(discount_amount__lte=F("item_total"))
-                ),
-                name="order_item_valid_discount_amount"
+     constraints = [
+        models.CheckConstraint(
+            condition=(
+                Q(discount_amount__gte=0) &
+                Q(discount_amount__lte=F("item_total"))
             ),
+            name="order_item_valid_discount_amount"
+        ),
+        models.CheckConstraint(
+            condition=Q(original_price__gte=0),
+            name="order_item_original_price_non_negative"
+        ),
+        models.CheckConstraint(
+            condition=(
+                Q(offer_percentage__gte=0) &
+                Q(offer_percentage__lte=70)
+            ),
+            name="order_item_valid_offer_percentage"
+        ),
+        models.CheckConstraint(
+            condition=(
+                Q(offer_discount_amount__gte=0) &
+                Q(
+                    offer_discount_amount__lte=
+                    F("original_price") * F("quantity")
+                )
+            ),
+            name="order_item_valid_offer_discount"
+        )
     ]
+    @property
+    def original_item_total(self):
+        return self.original_price * self.quantity
+    @property
+    def has_offer(self):
+        return self.offer_discount_amount > Decimal("0.00")
+    @property
+    def total_savings(self):
+        return self.offer_discount_amount + self.discount_amount
     @property
     def final_amount(self):
         return self.item_total - self.discount_amount
