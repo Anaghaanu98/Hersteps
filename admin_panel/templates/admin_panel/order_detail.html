@@ -638,7 +638,50 @@
         <p class="od-chip-line">Size: UK {{ item.size }}</p>
         <p class="od-chip-line">Quantity: {{ item.quantity }}</p>
 
-<p class="od-chip-line">Price: ₹{{ item.price }}</p>
+<div class="od-unit-prices">
+    <span class="od-final-unit-price">
+        ₹{{ item.price|floatformat:2 }}
+    </span>
+    {% if item.has_offer %}
+        <del class="od-original-unit-price">
+            ₹{{ item.original_price|floatformat:2 }}
+        </del>
+        <span class="od-offer-percentage">
+            {{ item.offer_percentage|floatformat:"-2" }}% OFF
+        </span>
+    {% endif %}
+    <span class="od-unit-label">per unit</span>
+</div>
+{% if item.has_offer %}
+    <div class="od-applied-offer">
+        <strong>{{ item.offer_name }}</strong>
+        <span>{{ item.get_offer_type_display }}</span>
+    </div>
+{% endif %}
+{% if item.has_offer or item.discount_amount > 0 %}
+    <p>
+        Original Total: ₹{{ item.original_item_total|floatformat:2 }}
+    </p>
+{% endif %}
+{% if item.has_offer %}
+    <p class="od-discount-text">
+        Offer Discount: −₹{{ item.offer_discount_amount|floatformat:2 }}
+    </p>
+    <p>
+        Subtotal After Offer: ₹{{ item.item_total|floatformat:2 }}
+    </p>
+{% endif %}
+{% if item.discount_amount > 0 %}
+    <p class="od-discount-text">
+        Coupon Discount: −₹{{ item.discount_amount|floatformat:2 }}
+    </p>
+{% endif %}
+<p class="od-total-line">
+    Final Amount:
+    <span class="{% if item.status == 'cancelled' %}od-cancelled-price{% endif %}">
+        ₹{{ item.final_amount|floatformat:2 }}
+    </span>
+</p>
 
 {% if item.discount_amount > 0 %}
     <p class="od-original-total">
@@ -759,44 +802,69 @@
                 <div class="card-head">
                     <h2 class="card-title">Order Summary</h2>
                 </div>
-                <div class="od-summary">
-                    <div class="od-summary-row">
-                        <span>Subtotal</span>
-                        <strong>₹{{ order.subtotal|floatformat:2 }}</strong>
-                    </div>
-                    {% if order.coupon_code %}
-                    <div class="od-summary-row">
-                        <span>Coupon Applied</span>
-                        <strong class="od-coupon-code">
-                            {{ order.coupon_code }}
-                        </strong>
-                    </div>
-                    {% endif %}
-                    <div class="od-summary-row">
-                        <span>Coupon Discount</span>
-                        <strong class="od-discount-text">
-                            − ₹{{ order.discount|floatformat:2 }}
-                        </strong>
-                    </div>
-                    <div class="od-summary-row">
-                        <span>Shipping</span>
-                        {% if order.shipping_charge == 0 %}
-                            <strong class="od-discount-text">FREE</strong>
-                        {% else %}
-                            <strong>₹{{ order.shipping_charge|floatformat:2 }}</strong>
-                        {% endif %}
-                    </div>
-                    <div class="od-summary-total">
-                        <span>
-                            {% if has_cancelled_items %}
-                                Amount Payable
-                            {% else %}
-                                Order Total
-                            {% endif %}
-                        </span>
-                        <strong>₹{{ order.total_amount|floatformat:2 }}</strong>
-                    </div>
-                </div>
+               <div class="od-summary">
+    <div class="od-summary-row">
+        <span>Original Subtotal</span>
+        <strong>₹{{ order.original_subtotal|floatformat:2 }}</strong>
+    </div>
+    {% if order.offer_discount > 0 %}
+        <div class="od-summary-row">
+            <span>Offer Discount</span>
+            <strong class="od-discount-text">
+                −₹{{ order.offer_discount|floatformat:2 }}
+            </strong>
+        </div>
+        <div class="od-summary-row">
+            <span>Subtotal After Offers</span>
+            <strong>₹{{ order.subtotal|floatformat:2 }}</strong>
+        </div>
+    {% endif %}
+    {% if order.coupon_code %}
+        <div class="od-summary-row">
+            <span>Coupon Applied</span>
+            <strong class="od-coupon-code">
+                {{ order.coupon_code }}
+            </strong>
+        </div>
+    {% endif %}
+    {% if order.discount > 0 %}
+        <div class="od-summary-row">
+            <span>Coupon Discount</span>
+            <strong class="od-discount-text">
+                −₹{{ order.discount|floatformat:2 }}
+            </strong>
+        </div>
+    {% endif %}
+    <div class="od-summary-row">
+        <span>Shipping</span>
+        {% if order.shipping_charge == 0 %}
+            <strong class="od-discount-text">
+                {% if order.order_status == "cancelled" %}
+                    ₹0.00
+                {% else %}
+                    FREE
+                {% endif %}
+            </strong>
+        {% else %}
+            <strong>₹{{ order.shipping_charge|floatformat:2 }}</strong>
+        {% endif %}
+    </div>
+    <div class="od-summary-total">
+        <span>
+            {% if has_cancelled_items %}
+                Revised Order Amount
+            {% else %}
+                Order Total
+            {% endif %}
+        </span>
+        <strong>₹{{ order.total_amount|floatformat:2 }}</strong>
+    </div>
+    {% if order.total_savings > 0 %}
+        <div class="od-savings-box">
+            Total Savings: ₹{{ order.total_savings|floatformat:2 }}
+        </div>
+    {% endif %}
+</div>
             </section>
         <section class="card">
             <div class="card-head">

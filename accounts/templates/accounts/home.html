@@ -848,6 +848,18 @@
             transition: none !important;
         }
     }
+    .home-product-price {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+}
+
+.home-offer-name {
+    margin: 8px 0 0;
+    color: #2e7d32;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+}
 </style>
  <div class="home-page">
      <!-- ================= HERO BANNER (full width, text on top) ================= -->
@@ -950,7 +962,13 @@
                                             </div>
                                         {% endif %}
                                     {% endwith %}
-                                     <span class="new-tag">NEW ARRIVAL</span>
+                                     {% if product.pricing.has_offer %}
+                                        <span class="sale-tag">
+                                            {{ product.pricing.discount_percentage|floatformat:"-2" }}% OFF
+                                        </span>
+                                    {% else %}
+                                        <span class="new-tag">NEW ARRIVAL</span>
+                                    {% endif %}
                                     <span class="card-arrow" aria-hidden="true">→</span>
                                 </div>
                                  <div class="home-product-info">
@@ -961,8 +979,17 @@
                                         {{ product.name }}
                                     </h3>
                                      <p class="home-product-price">
+                                    {% if product.pricing.has_offer %}
+                                        <span>
+                                            ₹{{ product.pricing.final_price|floatformat:2 }}
+                                        </span>
+                                        <del>
+                                            ₹{{ product.pricing.original_price|floatformat:2 }}
+                                        </del>
+                                    {% else %}
                                         ₹{{ product.price|floatformat:2 }}
-                                    </p>
+                                    {% endif %}
+                                </p>
                                 </div>
                             </a>
                         </article>
@@ -1006,107 +1033,71 @@
                         Discover special prices on selected styles.
                     </p>
                 </div>
-                 <a href="#" class="section-link">
-                    EXPLORE OFFERS <span aria-hidden="true">→</span>
-                </a>
+                    <a href="{% url 'shop' %}?offers=yes" class="section-link">
+                        EXPLORE OFFERS <span aria-hidden="true">→</span>
+                    </a>
             </div>
-             <div class="home-product-grid">
-                 {% if offer_products %}
-                     {# Live offer products (all links are dummy "#" for now) #}
-                    {% for product in offer_products %}
-                        <article class="home-product-card reveal" style="--i: {{ forloop.counter0 }}">
-                            <a href="#" class="card-link" aria-label="View offer on {{ product.name }}">
-                                 <div class="home-product-image">
-                                    {% with product.images.all|first as product_image %}
-                                        {% if product_image %}
-                                            <img
-                                                src="{{ product_image.image.url }}"
-                                                alt="{{ product.name }}"
-                                                loading="lazy"
-                                            >
-                                        {% else %}
-                                            <div class="home-product-image-placeholder">
-                                                HERSTEPS
-                                            </div>
-                                        {% endif %}
-                                    {% endwith %}
-                                     <span class="sale-tag">OFFER</span>
-                                    <span class="card-arrow" aria-hidden="true">→</span>
+            {% if offer_products %}
+    <div class="home-product-grid">
+        {% for product in offer_products %}
+            <article class="home-product-card reveal"
+                     style="--i: {{ forloop.counter0 }}">
+                <a href="{% url 'product_detail' product.uuid %}"
+                   class="card-link"
+                   aria-label="View offer on {{ product.name }}">
+                    <div class="home-product-image">
+                        {% with product.images.all|first as product_image %}
+                            {% if product_image %}
+                                <img
+                                    src="{{ product_image.image.url }}"
+                                    alt="{{ product.name }}"
+                                    loading="lazy"
+                                >
+                            {% else %}
+                                <div class="home-product-image-placeholder">
+                                    HERSTEPS
                                 </div>
-                                 <div class="home-product-info">
-                                    <p class="home-product-category">
-                                        {{ product.category.name }}
-                                    </p>
-                                     <h3 class="home-product-name">
-                                        {{ product.name }}
-                                    </h3>
-                                     <p class="home-product-price">
-                                        ₹{{ product.price|floatformat:2 }}
-                                    </p>
-                                </div>
-                            </a>
-                        </article>
-                    {% endfor %}
-                 {% else %}
-                     {# Dummy offer products with "#" links - replace with real offers later #}
-                    <article class="home-product-card reveal" style="--i: 0">
-                        <a href="#" class="card-link" aria-label="View Blush Block Heels offer">
-                            <div class="home-product-image">
-                                <div class="home-product-image-placeholder">HERSTEPS</div>
-                                <span class="sale-tag">-32%</span>
-                                <span class="card-arrow" aria-hidden="true">→</span>
-                            </div>
-                            <div class="home-product-info">
-                                <p class="home-product-category">Heels</p>
-                                <h3 class="home-product-name">Blush Block Heels</h3>
-                                <p class="home-product-price">₹1,499.00 <del>₹2,199.00</del></p>
-                            </div>
-                        </a>
-                    </article>
-                     <article class="home-product-card reveal" style="--i: 1">
-                        <a href="#" class="card-link" aria-label="View Cloud Comfort Flats offer">
-                            <div class="home-product-image">
-                                <div class="home-product-image-placeholder">HERSTEPS</div>
-                                <span class="sale-tag">-25%</span>
-                                <span class="card-arrow" aria-hidden="true">→</span>
-                            </div>
-                            <div class="home-product-info">
-                                <p class="home-product-category">Flats</p>
-                                <h3 class="home-product-name">Cloud Comfort Flats</h3>
-                                <p class="home-product-price">₹1,199.00 <del>₹1,599.00</del></p>
-                            </div>
-                        </a>
-                    </article>
-                     <article class="home-product-card reveal" style="--i: 2">
-                        <a href="#" class="card-link" aria-label="View Golden Hour Sandals offer">
-                            <div class="home-product-image">
-                                <div class="home-product-image-placeholder">HERSTEPS</div>
-                                <span class="sale-tag">-40%</span>
-                                <span class="card-arrow" aria-hidden="true">→</span>
-                            </div>
-                            <div class="home-product-info">
-                                <p class="home-product-category">Sandals</p>
-                                <h3 class="home-product-name">Golden Hour Sandals</h3>
-                                <p class="home-product-price">₹999.00 <del>₹1,699.00</del></p>
-                            </div>
-                        </a>
-                    </article>
-                     <article class="home-product-card reveal" style="--i: 3">
-                        <a href="#" class="card-link" aria-label="View {{ product.name }}">
-                            <div class="home-product-image">
-                                <div class="home-product-image-placeholder">HERSTEPS</div>
-                                <span class="sale-tag">-20%</span>
-                                <span class="card-arrow" aria-hidden="true">→</span>
-                            </div>
-                            <div class="home-product-info">
-                                <p class="home-product-category">Sneakers</p>
-                                <h3 class="home-product-name">Everyday Sneakers</h3>
-                                <p class="home-product-price">₹1,799.00 <del>₹2,249.00</del></p>
-                            </div>
-                        </a>
-                    </article>
-                 {% endif %}
-             </div>
+                            {% endif %}
+                        {% endwith %}
+                        <span class="sale-tag">
+                            {{ product.pricing.discount_percentage|floatformat:"-2" }}% OFF
+                        </span>
+                        <span class="card-arrow" aria-hidden="true">→</span>
+                    </div>
+                    <div class="home-product-info">
+                        <p class="home-product-category">
+                            {{ product.category.name }}
+                        </p>
+                        <h3 class="home-product-name">
+                            {{ product.name }}
+                        </h3>
+                        <p class="home-product-price">
+                            <span>
+                                ₹{{ product.pricing.final_price|floatformat:2 }}
+                            </span>
+                            <del>
+                                ₹{{ product.pricing.original_price|floatformat:2 }}
+                            </del>
+                        </p>
+                        <p class="home-offer-name">
+                            {{ product.pricing.offer_name }}
+                        </p>
+                    </div>
+                </a>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="home-empty-products reveal">
+        <h3>Something special is coming.</h3>
+        <p>
+            Stay tuned for exciting offers on your favourite styles.
+        </p>
+        <a href="{% url 'shop' %}" class="section-link">
+            EXPLORE SHOP <span aria-hidden="true">→</span>
+        </a>
+    </div>
+{% endif %}
          </div>
     </section>
  </div>

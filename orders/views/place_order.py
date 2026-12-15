@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal,InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -18,6 +18,8 @@ from coupon.services import (
     allocate_coupon_discount,
     record_coupon_usage
 )
+from offers.services import get_product_pricing
+
 class OrderValidationError(Exception):
     pass
 
@@ -123,6 +125,8 @@ def place_order(request):
                 .order_by("pk")
             }
 
+            original_subtotal = Decimal("0.00")
+            offer_discount = Decimal("0.00")
             subtotal = Decimal("0.00")
             order_items_data = []
 
@@ -158,16 +162,30 @@ def place_order(request):
                         f"Maximum 4 units allowed for {product.name} - UK {variant.size}."
                     )
 
-                item_total = product.price * item.quantity
+                # Calculate applicable product/category offer
+                pricing = get_product_pricing(product)
+                original_price = pricing["original_price"]
+                final_price = pricing["final_price"]
+                original_item_total = original_price * item.quantity
+                item_offer_discount = pricing["discount_amount"] * item.quantity
+                item_total = final_price * item.quantity
+                # Calculate order-level totals
+                original_subtotal += original_item_total
+                offer_discount += item_offer_discount
                 subtotal += item_total
-
+                # Prepare order item pricing snapshot
                 order_items_data.append({
                     "product": product,
                     "variant": variant,
                     "product_name": product.name,
                     "size": variant.size,
                     "quantity": item.quantity,
-                    "price": product.price,
+                    "original_price": original_price,
+                    "offer_name": pricing["offer_name"] or "",
+                    "offer_type": pricing["offer_type"] or "",
+                    "offer_percentage": pricing["discount_percentage"],
+                    "offer_discount_amount": item_offer_discount,
+                    "price": final_price,
                     "item_total": item_total,
                 })
 
@@ -197,6 +215,22 @@ def place_order(request):
                     "Zero-payable orders are currently not supported. "
                     "Please remove the coupon or modify your cart."
                 )
+            # Verify the amount displayed to the customer
+            try:
+                expected_total = Decimal(
+                    request.POST.get("expected_total", "")
+                )
+                if not expected_total.is_finite():
+                    raise InvalidOperation
+            except (InvalidOperation, TypeError, ValueError):
+                raise OrderValidationError(
+                    "Invalid checkout amount. Please review your checkout."
+                )
+            if expected_total != total_amount:
+                raise OrderValidationError(
+                    "Your order price has changed. "
+                    "Please review the updated amount before placing your order."
+                )
             # Optionally save new address
             if (
                 address_mode == "new"
@@ -220,18 +254,20 @@ def place_order(request):
 
             # Create order
             order = Order.objects.create(
-                user=request.user,
-                address=saved_address,
-                **delivery_address,
-                subtotal=subtotal,
-                discount=discount,
-                shipping_charge=shipping_charge,
-                total_amount=total_amount,
-                coupon_code=coupon.coupon_code if coupon else "",
-                payment_method=payment_method,
-                payment_status="pending",
-                order_status="pending",
-            )
+            user=request.user,
+            address=saved_address,
+            **delivery_address,
+            original_subtotal=original_subtotal,
+            offer_discount=offer_discount,
+            subtotal=subtotal,
+            discount=discount,
+            shipping_charge=shipping_charge,
+            total_amount=total_amount,
+            coupon_code=coupon.coupon_code if coupon else "",
+            payment_method=payment_method,
+            payment_status="pending",
+            order_status="pending",
+        )
 
             OrderStatusHistory.objects.create(
                     order=order,

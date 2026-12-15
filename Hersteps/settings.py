@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'orders',
     'wallet',
     'coupon',
+    'offers',
 ]
 
 MIDDLEWARE = [

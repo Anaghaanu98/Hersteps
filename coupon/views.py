@@ -6,15 +6,17 @@ from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 from cart.models import Cart
 from coupon.services import apply_coupon, CouponError
+from cart.services import with_cart_offers, calculate_cart_pricing
+
 
 def get_cart_subtotal(user):
-    cart_items = Cart.objects.filter(
-        user=user
-    ).select_related("variant","variant__product","variant__product__category"
+    cart_items = list(
+        with_cart_offers(
+            Cart.objects.filter(user=user)
+        )
     )
     if not cart_items:
         raise CouponError("Your cart is empty.")
-    subtotal = Decimal("0.00")
     for item in cart_items:
         variant = item.variant
         product = variant.product
@@ -34,8 +36,8 @@ def get_cart_subtotal(user):
             raise CouponError(
                 f"Maximum 4 units allowed for {product.name}."
             )
-        subtotal += product.price * item.quantity
-    return subtotal
+    pricing = calculate_cart_pricing(cart_items)
+    return pricing["subtotal"]
 
 @login_required(login_url="login")
 @require_POST

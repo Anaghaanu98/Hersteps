@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import admin_views,categories_views,products_views,banner_views,orders_views,return_management,inventory_views,coupon_management
+from .views import admin_views,categories_views,products_views,banner_views,orders_views,return_management,inventory_views,coupon_management,offer_dashboard,product_offer_management,category_offer_management
 app_name='admin_panel'
 urlpatterns = [
     path('',admin_views.admin_login_view,name='admin_login'),
@@ -89,5 +89,64 @@ path("coupons/<int:coupon_id>/edit/",coupon_management.edit_coupon,name="edit_co
 path("coupons/<int:coupon_id>/toggle/",coupon_management.toggle_coupon_status,name="toggle_coupon_status"),
 path("coupons/<int:coupon_id>/delete/",coupon_management.delete_coupon,name="delete_coupon"),
 
+# Offer Management Dashboard
+path(
+    "offers/",
+    offer_dashboard.offer_dashboard,
+    name="offer_dashboard"
+),
+
+# Product Offers
+path(
+    "offers/products/",
+    product_offer_management.product_offer_list,
+    name="product_offer_list"
+),
+path(
+    "offers/products/add/",
+    product_offer_management.add_product_offer,
+    name="add_product_offer"
+),
+path(
+    "offers/products/<int:offer_id>/edit/",
+    product_offer_management.edit_product_offer,
+    name="edit_product_offer"
+),
+path(
+    "offers/products/<int:offer_id>/toggle-status/",
+    product_offer_management.toggle_product_offer_status,
+    name="toggle_product_offer_status"
+),
+path(
+    "offers/products/<int:offer_id>/delete/",
+    product_offer_management.delete_product_offer,
+    name="delete_product_offer"
+),
+
+path(
+    "offers/categories/",
+    category_offer_management.category_offer_list,
+    name="category_offer_list"
+),
+path(
+    "offers/categories/add/",
+    category_offer_management.add_category_offer,
+    name="add_category_offer"
+),
+path(
+    "offers/categories/<int:offer_id>/edit/",
+    category_offer_management.edit_category_offer,
+    name="edit_category_offer"
+),
+path(
+    "offers/categories/<int:offer_id>/toggle-status/",
+    category_offer_management.toggle_category_offer_status,
+    name="toggle_category_offer_status"
+),
+path(
+    "offers/categories/<int:offer_id>/delete/",
+    category_offer_management.delete_category_offer,
+    name="delete_category_offer"
+),
 ]
 

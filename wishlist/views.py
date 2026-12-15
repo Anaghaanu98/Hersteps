@@ -7,7 +7,12 @@ from admin_panel.models import Product
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.urls import reverse
-
+from django.db.models import Prefetch
+from offers.services import (
+    get_active_product_offers,
+    get_active_category_offers,
+    get_product_pricing
+)
 
 @require_POST
 def toggle_wishlist(request):
@@ -121,7 +126,6 @@ def wishlist_status(request):
 
 @login_required(login_url="login")
 def wishlist_page(request):
-
     wishlist_items = (
         Wishlist.objects
         .filter(user=request.user)
@@ -131,10 +135,22 @@ def wishlist_page(request):
         )
         .prefetch_related(
             "product__images",
-            "product__variants"
+            "product__variants",
+            Prefetch(
+                "product__product_offers",
+                queryset=get_active_product_offers(),
+                to_attr="available_product_offers"
+            ),
+            Prefetch(
+                "product__category__category_offers",
+                queryset=get_active_category_offers(),
+                to_attr="available_category_offers"
+            )
         )
     )
-
+    # Calculate offer pricing for each wishlist product
+    for item in wishlist_items:
+        item.product.pricing = get_product_pricing(item.product)
     return render(
         request,
         "wishlist/wishlist.html",

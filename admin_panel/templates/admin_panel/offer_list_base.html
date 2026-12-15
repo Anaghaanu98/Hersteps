@@ -1,0 +1,453 @@
+{% extends "admin_panel/admin_base.html" %}
+{% block title %}{{ offer_type }} Offers{% endblock %}
+{% block nav_active %}offers{% endblock %}
+{% block breadcrumb %}{{ offer_type }} Offers{% endblock %}
+{% block extra_css %}
+<style>
+    .ol-page {
+        width: 100%;
+    }
+    .ol-back {
+        display: inline-flex;
+        color: var(--primary);
+        font-weight: 600;
+        font-size: 14px;
+        margin-bottom: 18px;
+    }
+    .ol-summary {
+        max-width: 280px;
+        margin-bottom: 24px;
+    }
+    .ol-filters {
+        display: grid;
+        grid-template-columns: minmax(180px, 2fr) 1fr 1fr auto;
+        gap: 14px;
+        align-items: center;
+        margin-bottom: 24px;
+    }
+    .ol-table {
+        min-width: 850px;
+    }
+    .ol-table td {
+        padding: 18px 14px;
+    }
+    .ol-small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 5px;
+    }
+    .ol-discount {
+        color: #15803d;
+        font-weight: 700;
+        font-size: 16px;
+    }
+    .ol-clear {
+        color: var(--primary);
+        font-weight: 600;
+        font-size: 14px;
+        padding: 12px;
+    }
+    .ol-status {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    .ol-switch {
+        position: relative;
+        width: 42px;
+        height: 24px;
+        border: 0;
+        border-radius: 30px;
+        background: #c5c8d9;
+        cursor: pointer;
+        transition: background .2s ease;
+    }
+    .ol-switch::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        background: white;
+        border-radius: 50%;
+        transition: transform .2s ease;
+    }
+    .ol-switch.is-on {
+        background: var(--primary);
+    }
+    .ol-switch.is-on::after {
+        transform: translateX(18px);
+    }
+    .ol-switch:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
+    .ol-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .ol-action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--tint);
+        color: var(--primary);
+        cursor: pointer;
+    }
+    .ol-action .icon {
+        width: 17px;
+        height: 17px;
+    }
+    .ol-action:hover {
+        background: var(--tint-2);
+    }
+    .ol-action.delete {
+        background: #fff1f2;
+        color: #dc2626;
+        border-color: #fecdd3;
+    }
+    .ol-empty {
+        text-align: center;
+        padding: 50px 20px !important;
+        color: var(--muted);
+    }
+    .ol-pagination {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 15px;
+        padding-top: 24px;
+        color: var(--muted);
+        font-size: 13px;
+    }
+    .ol-pagination-links {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .ol-pagination-links a,
+    .ol-pagination-links span {
+        padding: 10px 14px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+    }
+    .ol-disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+    .ol-page-number {
+        color: var(--primary);
+        background: var(--tint);
+        font-weight: 600;
+    }
+    .ol-dialog {
+        width: min(440px, calc(100% - 32px));
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 30px;
+        background: var(--card);
+        color: var(--ink);
+        box-shadow: 0 25px 70px rgba(15,18,36,.25);
+    }
+    .ol-dialog::backdrop {
+        background: rgba(15,18,36,.55);
+        backdrop-filter: blur(5px);
+    }
+    .ol-dialog h2 {
+        font-family: var(--heading);
+        font-size: 22px;
+        margin-bottom: 12px;
+    }
+    .ol-dialog p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.7;
+        margin-bottom: 24px;
+    }
+    .ol-dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+    }
+    .ol-danger-btn {
+        background: #dc2626;
+        color: white;
+    }
+    .ol-danger-btn:hover {
+        background: #b91c1c;
+    }
+    @media (max-width: 1000px) {
+        .ol-filters {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+    @media (max-width: 600px) {
+        .ol-filters {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="ol-page">
+    <a href="{% url 'admin_panel:offer_dashboard' %}"
+       class="ol-back">
+        ← Back to Offers
+    </a>
+    <header class="page-head">
+        <div>
+            <p class="page-eyebrow">Sales Management</p>
+            <h1 class="page-title">{{ offer_type }} Offers</h1>
+            <p class="page-subtitle">
+                Manage {{ offer_type|lower }}-specific promotional discounts.
+            </p>
+        </div>
+        <div class="page-actions">
+            <a href="{% url add_url_name %}"
+               class="btn btn-primary">
+                + Add Offer
+            </a>
+        </div>
+    </header>
+    <section class="card stat-card ol-summary">
+        <div>
+            <p class="stat-label">Total {{ offer_type }} Offers</p>
+            <p class="stat-value">{{ total_count }}</p>
+        </div>
+        <div class="icon-badge">
+            <svg class="icon">
+                <use href="#i-coupons"/>
+            </svg>
+        </div>
+    </section>
+    <section class="card">
+        <form method="GET" class="ol-filters">
+            <input type="search"
+                   name="q"
+                   class="form-input"
+                   value="{{ search_query }}"
+                   placeholder="Search offer or {{ offer_type|lower }}..."
+                   aria-label="Search offers">
+            <select name="status"
+                    class="form-input"
+                    aria-label="Offer status"
+                    onchange="this.form.requestSubmit()">
+                <option value="">All Statuses</option>
+                <option value="active" {% if status_filter == "active" %}selected{% endif %}>Active</option>
+                <option value="disabled" {% if status_filter == "disabled" %}selected{% endif %}>Disabled</option>
+                <option value="upcoming" {% if status_filter == "upcoming" %}selected{% endif %}>Upcoming</option>
+                <option value="expired" {% if status_filter == "expired" %}selected{% endif %}>Expired</option>
+            </select>
+            <select name="sort"
+                    class="form-input"
+                    aria-label="Sort offers"
+                    onchange="this.form.requestSubmit()">
+                <option value="newest" {% if sort_by == "newest" %}selected{% endif %}>Newest First</option>
+                <option value="oldest" {% if sort_by == "oldest" %}selected{% endif %}>Oldest First</option>
+                <option value="discount_high" {% if sort_by == "discount_high" %}selected{% endif %}>Highest Discount</option>
+                <option value="discount_low" {% if sort_by == "discount_low" %}selected{% endif %}>Lowest Discount</option>
+            </select>
+            <a href="{{ request.path }}" class="ol-clear">Clear</a>
+            <button type="submit" hidden>Search</button>
+        </form>
+        <div class="table-wrap">
+            <table class="data-table ol-table">
+                <thead>
+                    <tr>
+                        <th>Offer Name</th>
+                        <th>{{ offer_type }}</th>
+                        <th>Discount</th>
+                        <th>Validity</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for offer in page_obj %}
+                    <tr>
+                        <td class="cell-strong">
+                            {{ offer.offer_name }}
+                        </td>
+                        <td>
+            {% if offer_type == "Product" %}
+                {{ offer.product.name }}
+            {% else %}
+                {{ offer.category.name }}
+            {% endif %}
+                        </td>
+                        <td>
+                            <span class="ol-discount">
+                                {{ offer.discount_percentage|floatformat:"-2" }}%
+                            </span>
+                        </td>
+                        <td>
+                            <span class="cell-strong">
+                                {{ offer.start_date|date:"d M Y" }}
+                            </span>
+                            <span class="ol-small">
+                                To {{ offer.end_date|date:"d M Y" }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="ol-status">
+                                <button type="button"
+                                        class="ol-switch {% if offer.is_active %}is-on{% endif %}"
+                                        role="switch"
+                                        aria-checked="{{ offer.is_active|yesno:'true,false' }}"
+                                        aria-label="Toggle {{ offer.offer_name }}"
+                                        data-confirm="toggle"
+                                        data-name="{{ offer.offer_name }}"
+                                        data-enabled="{{ offer.is_active|yesno:'true,false' }}"
+                                        data-url="{% url toggle_url_name offer.pk %}"
+                                        {% if offer.status == "expired" %}disabled{% endif %}>
+                                </button>
+                                <span class="pill
+                                    {% if offer.status == 'active' %}pill-success
+                                    {% elif offer.status == 'expired' %}pill-danger
+                                    {% elif offer.status == 'upcoming' %}pill-warn
+                                    {% else %}pill-muted{% endif %}">
+                                    {{ offer.status|title }}
+                                </span>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="ol-actions">
+                                <a href="{% url edit_url_name offer.pk %}"
+                                   class="ol-action"
+                                   title="Edit offer"
+                                   aria-label="Edit {{ offer.offer_name }}">
+                                    <svg class="icon" viewBox="0 0 24 24">
+                                        <path d="m16 3 5 5-13 13H3v-5L16 3zM13 6l5 5"/>
+                                    </svg>
+                                </a>
+                                <button type="button"
+                                        class="ol-action delete"
+                                        title="Delete offer"
+                                        aria-label="Delete {{ offer.offer_name }}"
+                                        data-confirm="delete"
+                                        data-name="{{ offer.offer_name }}"
+                                        data-url="{% url delete_url_name offer.pk %}">
+                                    <svg class="icon" viewBox="0 0 24 24">
+                                        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="ol-empty">
+                            <h3>No offers found</h3>
+                            <p>Create an offer or try changing your filters.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="ol-pagination">
+            <span>
+                Showing {{ page_obj.start_index }}–{{ page_obj.end_index }}
+                of {{ page_obj.paginator.count }} offers
+            </span>
+            <div class="ol-pagination-links">
+                {% if page_obj.has_previous %}
+                    <a href="{% querystring page=page_obj.previous_page_number %}">
+                        ← Previous
+                    </a>
+                {% else %}
+                    <span class="ol-disabled">← Previous</span>
+                {% endif %}
+                <span class="ol-page-number">
+                    {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                </span>
+                {% if page_obj.has_next %}
+                    <a href="{% querystring page=page_obj.next_page_number %}">
+                        Next →
+                    </a>
+                {% else %}
+                    <span class="ol-disabled">Next →</span>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+</div>
+<!-- Custom confirmation popup -->
+<dialog class="ol-dialog" id="offerDialog"
+        aria-labelledby="offerDialogTitle">
+    <h2 id="offerDialogTitle">Confirm Action</h2>
+    <p id="offerDialogMessage"></p>
+    <form method="POST" id="offerActionForm">
+        {% csrf_token %}
+        <div class="ol-dialog-actions">
+            <button type="button"
+                    class="btn btn-ghost"
+                    id="offerDialogCancel">
+                Cancel
+            </button>
+            <button type="submit"
+                    class="btn btn-primary"
+                    id="offerDialogConfirm">
+                Confirm
+            </button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const dialog = document.getElementById("offerDialog");
+    const title = document.getElementById("offerDialogTitle");
+    const message = document.getElementById("offerDialogMessage");
+    const form = document.getElementById("offerActionForm");
+    const confirmButton = document.getElementById("offerDialogConfirm");
+    const cancelButton = document.getElementById("offerDialogCancel");
+    document.querySelectorAll("[data-confirm]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            const name = this.dataset.name;
+            const action = this.dataset.confirm;
+            form.action = this.dataset.url;
+            confirmButton.className = "btn btn-primary";
+            confirmButton.disabled = false;
+            if (action === "delete") {
+                title.textContent = "Delete Offer?";
+                message.textContent =
+                    "Are you sure you want to delete " + name +
+                    "? This discount will no longer be available.";
+                confirmButton.textContent = "Delete Offer";
+                confirmButton.className = "btn ol-danger-btn";
+            } else {
+                const enabled = this.dataset.enabled === "true";
+                const actionName = enabled ? "Disable" : "Enable";
+                title.textContent = actionName + " Offer?";
+                message.textContent =
+                    "Are you sure you want to " +
+                    actionName.toLowerCase() + " " + name + "?";
+                confirmButton.textContent = actionName + " Offer";
+            }
+            dialog.showModal();
+        });
+    });
+    cancelButton.addEventListener("click", function () {
+        dialog.close();
+    });
+    form.addEventListener("submit", function () {
+        confirmButton.disabled = true;
+        confirmButton.textContent = "Processing...";
+    });
+    window.addEventListener("pageshow", function () {
+        confirmButton.disabled = false;
+    });
+});
+</script>
+{% endblock %}

@@ -2,9 +2,6 @@
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import F
-from django.utils import timezone
-
 from admin_panel.models import ProductVariant
 from orders.models import Order, OrderItem, OrderStatusHistory
 from django.db.models import F
@@ -114,6 +111,14 @@ def cancel_order_items(order_id, item_id=None, reason="",cancelled_by=None):
         item for item in order_items
         if item.status == "active"
     ]
+    original_subtotal = sum(
+        (item.original_item_total for item in remaining_items),
+        Decimal("0.00")
+    )
+    offer_discount = sum(
+        (item.offer_discount_amount for item in remaining_items),
+        Decimal("0.00")
+    )
     subtotal = sum(
         (item.item_total for item in remaining_items),
         Decimal("0.00")
@@ -153,12 +158,16 @@ def cancel_order_items(order_id, item_id=None, reason="",cancelled_by=None):
             "shipping payment and cannot be processed."
         )
     # Update order amounts
+    order.original_subtotal = original_subtotal
+    order.offer_discount = offer_discount
     order.subtotal = subtotal
     order.discount = discount
     order.shipping_charge = shipping_charge
     order.total_amount = new_total
     order.save(
         update_fields=[
+            "original_subtotal",
+            "offer_discount",
             "subtotal",
             "discount",
             "shipping_charge",

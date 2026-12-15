@@ -26,7 +26,8 @@ from xml.sax.saxutils import escape
 from reportlab.graphics.shapes import Drawing, Path, String
 from reportlab.lib.colors import HexColor
 from django.http import Http404
-
+from django.db.models import Sum
+from wallet.models import WalletTransaction
 
 
 @login_required(login_url="login")
@@ -206,7 +207,7 @@ def download_invoice(request, order_uuid):
     for line in address_lines:
         story.append(
             Paragraph(
-                str(line or ""),
+                escape(str(line or "")),
                 styles["InvoiceSmall"],
             )
         )
@@ -223,40 +224,45 @@ def download_invoice(request, order_uuid):
         return f"INR {Decimal(value):,.2f}"
 
     product_rows = [[
-        "Product / Size",
-        "Qty",
-        "Unit Price",
-        "Subtotal",
-        "Discount",
-        "Net Amount",
+    "Product / Size",
+    "Qty",
+    "Original\nUnit Price",
+    "Offer\nDiscount",
+    "Coupon\nDiscount",
+    "Net Amount",
     ]]
-
-    
-    for item in order.items.exclude(status="cancelled"):
-
+    for item in order.items.all():
+        if item.status == "cancelled":
+            continue
         product_name = item.product_name
-
         if item.status == "returned":
             product_name += " (Returned)"
-
         elif item.status == "return_requested":
             product_name += " (Return Requested)"
-
+        product_details = (
+            f"{escape(product_name)}<br/>"
+            f"UK {escape(str(item.size))}"
+        )
+        if item.has_offer:
+            product_details += (
+                f"<br/><font color='#16803D'>"
+                f"{item.offer_percentage.normalize():f}% OFF"
+                f"</font>"
+            )
         product_rows.append([
             Paragraph(
-                f"{escape(product_name)}<br/>UK {escape(str(item.size))}",
+                product_details,
                 styles["InvoiceSmall"],
             ),
             str(item.quantity),
-            money(item.price),
-            money(item.item_total),
+            money(item.original_price),
+            money(item.offer_discount_amount),
             money(item.discount_amount),
             money(item.final_amount),
         ])
-
     product_table = Table(
         product_rows,
-        colWidths=[150, 30, 80, 85, 80, 90],
+        colWidths=[133, 30, 85, 82, 82, 91],
         repeatRows=1,
         hAlign="LEFT",
     )
@@ -266,7 +272,7 @@ def download_invoice(request, order_uuid):
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F5E5D9")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#5A3320")),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, -1), 9),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
             ("TOPPADDING", (0, 0), (-1, -1), 11),
@@ -280,10 +286,14 @@ def download_invoice(request, order_uuid):
     story.append(Spacer(1, 25))
 
     # Totals are taken from the order's current saved values.
-    # These are recalculated by your cancellation service.
     totals = [
-       ["Subtotal", money(order.subtotal)],
+        ["Original Subtotal", money(order.original_subtotal)],
     ]
+    if order.offer_discount > 0:
+        totals.extend([
+            ["Offer Discount", f"- {money(order.offer_discount)}"],
+            ["Subtotal After Offers", money(order.subtotal)],
+        ])
     if order.coupon_code:
         totals.append([
             "Coupon Applied",
@@ -292,14 +302,26 @@ def download_invoice(request, order_uuid):
                 styles["InvoiceRight"]
             )
         ])
+    if order.discount > 0:
+        totals.append([
+            "Coupon Discount",
+            f"- {money(order.discount)}"
+        ])
     totals.extend([
-        ["Coupon Discount", f"- {money(order.discount)}"],
         [
             "Shipping",
             "FREE" if order.shipping_charge == 0
             else money(order.shipping_charge)
         ],
-        ["TOTAL AMOUNT", money(order.total_amount)],
+    ])
+    if order.total_savings > 0:
+        totals.append([
+            "Total Savings",
+            money(order.total_savings)
+        ])
+    totals.append([
+        "TOTAL AMOUNT",
+        money(order.total_amount)
     ])
 
     totals_table = Table(
@@ -320,6 +342,37 @@ def download_invoice(request, order_uuid):
     )
 
     story.append(totals_table)
+    return_refund = WalletTransaction.objects.filter(
+        order=order,
+        purpose="return_refund",
+        transaction_type="credit"
+    ).aggregate(
+        total=Sum("amount")
+    )["total"] or Decimal("0.00")
+    if return_refund > 0:
+        story.append(Spacer(1, 15))
+        refund_data = [
+            ["Return Refund to Wallet", money(return_refund)],
+            [
+                "Net Amount After Return",
+                money(order.total_amount - return_refund)
+            ],
+        ]
+        refund_table = Table(
+            refund_data,
+            colWidths=[330, 173],
+            hAlign="RIGHT",
+        )
+        refund_table.setStyle(TableStyle([
+            ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+            ("TEXTCOLOR", (0, 0), (-1, -1), HexColor("#16803D")),
+            ("BACKGROUND", (0, 0), (-1, -1), HexColor("#EDF7EE")),
+            ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 10),
+            ("TOPPADDING", (0, 0), (-1, -1), 10),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+        ]))
+        story.append(refund_table)
     story.append(Spacer(1, 35))
 
     story.append(
@@ -461,7 +514,7 @@ def download_purchase_order(request, order_id):
         [
             "Order ID",
             Paragraph(
-                escape(str(order.order_id)),
+                escape(str(order.order_number)),
                 styles["PurchaseNormal"]
             )
         ],
@@ -525,30 +578,39 @@ def download_purchase_order(request, order_id):
         return f"Rs. {Decimal(value):,.2f}"
 
     product_rows = [[
-        "Product / Size",
-        "Qty",
-        "Unit Price",
-        "Subtotal",
-        "Discount",
-        "Net Amount",
+    "Product / Size",
+    "Qty",
+    "Original\nUnit Price",
+    "Offer\nDiscount",
+    "Coupon\nDiscount",
+    "Net Amount",
     ]]
     # Include all original items regardless of status
     for item in order.items.all():
+        product_details = (
+            f"{escape(str(item.product_name))}<br/>"
+            f"UK {escape(str(item.size))}"
+        )
+        if item.has_offer:
+            product_details += (
+                f"<br/><font color='#16803D'>"
+                f"{item.offer_percentage.normalize():f}% OFF"
+                f"</font>"
+            )
         product_rows.append([
             Paragraph(
-                f"{escape(str(item.product_name))}<br/>"
-                f"UK {escape(str(item.size))}",
+                product_details,
                 styles["PurchaseNormal"]
             ),
             str(item.quantity),
-            money(item.price),
-            money(item.item_total),
+            money(item.original_price),
+            money(item.offer_discount_amount),
             money(item.discount_amount),
             money(item.final_amount),
         ])
     product_table = Table(
         product_rows,
-        colWidths=[150, 30, 80, 85, 80, 90],
+        colWidths=[133, 30, 85, 82, 82, 91],
         repeatRows=1,
         hAlign="LEFT",
     )
@@ -557,7 +619,7 @@ def download_purchase_order(request, order_id):
         ("BACKGROUND", (0, 0), (-1, 0), peach),
         ("TEXTCOLOR", (0, 0), (-1, 0), brown),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
         ("TOPPADDING", (0, 0), (-1, -1), 11),
@@ -570,30 +632,55 @@ def download_purchase_order(request, order_id):
             HexColor("#EAEAEA")
         ),
     ]))
+    elements.append(product_table)
+    elements.append(Spacer(1, 25))
 
     # Calculate original purchase amounts
     original_items = list(order.items.all())
     original_subtotal = sum(
+        (item.original_item_total for item in original_items),
+        Decimal("0.00")
+    )
+    original_offer_discount = sum(
+        (item.offer_discount_amount for item in original_items),
+        Decimal("0.00")
+    )
+    original_subtotal_after_offers = sum(
         (item.item_total for item in original_items),
         Decimal("0.00")
     )
-    original_discount = sum(
+    original_coupon_discount = sum(
         (item.discount_amount for item in original_items),
         Decimal("0.00")
     )
     original_shipping = (
         Decimal("0.00")
-        if original_subtotal >= Decimal("2500.00")
+        if original_subtotal_after_offers >= Decimal("2500.00")
         else Decimal("50.00")
     )
     original_total = (
-        original_subtotal
+        original_subtotal_after_offers
         + original_shipping
-        - original_discount
+        - original_coupon_discount
+    )
+    original_total_savings = (
+        original_offer_discount
+        + original_coupon_discount
     )
     total_data = [
         ["Original Subtotal", money(original_subtotal)],
     ]
+    if original_offer_discount > 0:
+        total_data.extend([
+            [
+                "Offer Discount",
+                f"- {money(original_offer_discount)}"
+            ],
+            [
+                "Subtotal After Offers",
+                money(original_subtotal_after_offers)
+            ],
+        ])
     if order.coupon_code:
         total_data.append([
             "Coupon Applied",
@@ -602,16 +689,25 @@ def download_purchase_order(request, order_id):
                 styles["PurchaseNormal"]
             )
         ])
-    total_data.extend([
-        ["Coupon Discount", f"- {money(original_discount)}"],
-        [
-            "Shipping",
-            "FREE" if original_shipping == 0
-            else money(original_shipping)
-        ],
-        ["TOTAL ORDER AMOUNT", money(original_total)],
+    if original_coupon_discount > 0:
+        total_data.append([
+            "Coupon Discount",
+            f"- {money(original_coupon_discount)}"
+        ])
+    total_data.append([
+        "Shipping",
+        "FREE" if original_shipping == 0
+        else money(original_shipping)
     ])
-
+    if original_total_savings > 0:
+        total_data.append([
+            "Total Savings",
+            money(original_total_savings)
+        ])
+    total_data.append([
+        "TOTAL ORDER AMOUNT",
+        money(original_total)
+    ])
     total_table = Table(
         total_data,
         colWidths=[330, 185],

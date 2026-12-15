@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
 from django.contrib import messages
 from wishlist.models import Wishlist
-
+from .services import with_cart_offers, calculate_cart_pricing
 
 
 
@@ -240,114 +240,85 @@ def cart_count(request):
     })
 
 
-def get_cart_totals(user):
-
-    cart_items = (
-        Cart.objects
-        .filter(user=user)
-        .select_related("variant__product__category")
-    )
-
-    subtotal = sum(
-        (
-            item.variant.product.price * item.quantity
-            for item in cart_items
-        ),
-        Decimal("0.00")
-    )
-
+def get_cart_totals(user, cart_items=None):
+    if cart_items is None:
+        cart_items = with_cart_offers(
+            Cart.objects.filter(user=user)
+        )
+    pricing = calculate_cart_pricing(cart_items)
     cart_count = sum(
-        item.quantity
-        for item in cart_items
+        item.quantity for item in cart_items
     )
-    # Check whether any cart variant is out of stock
     has_out_of_stock_items = any(
         item.variant.stock <= 0
         for item in cart_items
     )
-
-    # Also check whether requested quantities exceed stock
     has_insufficient_stock_items = any(
         item.quantity > item.variant.stock
         or (item.variant.stock < 10 and item.quantity > 4)
         for item in cart_items
     )
-    # Check whether any product or category is blocked
     has_unavailable_products = any(
         not item.variant.product.is_active
         or not item.variant.product.category.is_active
         for item in cart_items
-)
+    )
     can_checkout = (
         bool(cart_count)
         and not has_out_of_stock_items
         and not has_insufficient_stock_items
         and not has_unavailable_products
     )
-    
     return {
-        
         "cart_count": cart_count,
-        "subtotal": str(subtotal),
+        "original_subtotal": str(pricing["original_subtotal"]),
+        "offer_discount": str(pricing["offer_discount"]),
+        "subtotal": str(pricing["subtotal"]),
         "has_out_of_stock_items": has_out_of_stock_items,
         "has_insufficient_stock_items": has_insufficient_stock_items,
         "can_checkout": can_checkout,
-    } 
+        "item_prices": {
+            str(item.uuid): {
+                "original_unit_price": str(item.original_unit_price),
+                "final_unit_price": str(item.final_unit_price),
+                "item_total": str(item.item_total),
+                "has_offer": item.variant.product.pricing["has_offer"],
+                "discount_percentage": str(
+                    item.variant.product.pricing["discount_percentage"]
+                )
+            }
+            for item in cart_items
+        }
+    }
 
 @login_required(login_url="login")
 def cart_page(request):
-
-    cart_items = (
+    cart_items = with_cart_offers(
         Cart.objects
         .filter(user=request.user)
-        .select_related(
-            "variant",
-            "variant__product",
-            "variant__product__category"
-        )
         .prefetch_related(
             "variant__product__images",
             "variant__product__variants"
         )
         .order_by("-created_at")
     )
-    totals=get_cart_totals(request.user)
-
-    # subtotal = sum(
-    #     (
-    #         item.variant.product.price * item.quantity
-    #         for item in cart_items
-    #     ),
-    #     Decimal("0.00")
-    # )
-
-    # cart_count = sum(
-    #     item.quantity
-    #     for item in cart_items
-    # )
-    # has_invalid_items = any(
-    #     not item.variant.product.is_active
-    #     or not item.variant.product.category.is_active
-    #     or item.variant.stock <= 0
-    #     or item.quantity > item.variant.stock
-    #     or (item.variant.stock < 10 and item.quantity > 4)
-    #     for item in cart_items
-    # )
-
-    # can_checkout = bool(cart_count) and not has_invalid_items
+    totals = get_cart_totals(
+        request.user,
+        cart_items=cart_items
+    )
     context = {
         "cart_items": cart_items,
         "cart_count": totals["cart_count"],
+        "original_subtotal": totals["original_subtotal"],
+        "offer_discount": totals["offer_discount"],
         "subtotal": totals["subtotal"],
-        "can_checkout": totals["can_checkout"],
+        "can_checkout": totals["can_checkout"]
     }
-
     return render(
         request,
         "cart/cart.html",
         context
     )
-
 
 
 
@@ -566,8 +537,7 @@ def remove_cart_item(request):
     return JsonResponse({
         "success": True,
         "message": "Product removed from cart.",
-        "cart_count": totals["cart_count"],
-        "subtotal": str(totals["subtotal"]),
+        **totals
     })
 
 @login_required(login_url="login")
