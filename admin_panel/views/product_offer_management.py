@@ -37,6 +37,11 @@ def product_offer_list(request):
 
     context = {
         "page_obj": page_obj,
+        "offer_type": "Product",
+        "add_url_name": "admin_panel:add_product_offer",
+        "edit_url_name": "admin_panel:edit_product_offer",
+        "toggle_url_name": "admin_panel:toggle_product_offer_status",
+        "delete_url_name": "admin_panel:delete_product_offer",
         "total_count": paginator.count,
         **filters
     }
@@ -79,7 +84,9 @@ def add_product_offer(request):
         "form": form,
         "page_title": "Add Product Offer",
         "button_text": "Add Offer",
-        "is_edit": False
+        "is_edit": False,
+        "offer_type": "Product",
+        "list_url_name": "admin_panel:product_offer_list",
     }
 
     return render(

@@ -34,6 +34,11 @@ def category_offer_list(request):
 
     context = {
         "page_obj": page_obj,
+        "offer_type": "Category",
+        "add_url_name": "admin_panel:add_category_offer",
+        "edit_url_name": "admin_panel:edit_category_offer",
+        "toggle_url_name": "admin_panel:toggle_category_offer_status",
+        "delete_url_name": "admin_panel:delete_category_offer",
         "total_count": paginator.count,
         **filters
     }
@@ -76,7 +81,9 @@ def add_category_offer(request):
         "form": form,
         "page_title": "Add Category Offer",
         "button_text": "Add Offer",
-        "is_edit": False
+        "is_edit": False,
+        "offer_type": "Category",
+        "list_url_name": "admin_panel:category_offer_list",
     }
 
     return render(

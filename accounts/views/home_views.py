@@ -6,37 +6,61 @@ from decimal import Decimal, InvalidOperation
 from django.db.models.functions import Coalesce
 from django.db.models import Q, Min, Max
 from django.shortcuts import render
-
+from offers.services import with_active_offers, attach_product_pricing
 
 def home_view(request):
-    
     if request.user.is_authenticated:
         if request.user.is_staff or request.user.is_superuser:
             return redirect("admin_panel:admin_dashboard")
-    
-    products = (
-        Product.objects.filter(is_active=True,category__is_active=True,)
+
+    # Base available products
+    available_products = (
+        Product.objects.filter(
+            is_active=True,
+            category__is_active=True
+        )
         .annotate(available_stock=Sum("variants__stock"))
         .filter(available_stock__gt=0)
         .select_related("category")
-        .prefetch_related("images",Prefetch("variants",queryset=ProductVariant.objects.filter(stock__gt=0),),
+        .prefetch_related(
+            "images",
+            Prefetch(
+                "variants",
+                queryset=ProductVariant.objects.filter(stock__gt=0)
+            )
         )
-        .order_by("-created_at")[:8]
-          )
+    )
+
+    # Latest products
+    products = with_active_offers(
+        available_products.order_by("-created_at")[:8]
+    )
+    products = attach_product_pricing(products)
+
+    # Products having active offers
+    offer_products = with_active_offers(
+        available_products.order_by("-created_at")
+    )
+    offer_products = attach_product_pricing(offer_products)
+
+    offer_products = [
+        product for product in offer_products
+        if product.pricing["has_offer"]
+    ]
+
+    offer_products = offer_products[:8]
+
+    # Active banners
     active_banners = Banner.objects.filter(
-    is_active=True
+        is_active=True
     ).order_by("-created_at", "-pk")[:2]
+
     context = {
-        
         "products": products,
-        
+        "offer_products": offer_products,
         "active_banners": active_banners,
     }
-    return render(
-        request,
-        "accounts/home.html",
-        context,
-    )
+    return render(request, "accounts/home.html", context)
 def shop_view(request):
     
      Product.objects.annotate(calculated_stock=Coalesce(

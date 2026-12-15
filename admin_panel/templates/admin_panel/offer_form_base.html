@@ -1,0 +1,253 @@
+{% extends "admin_panel/admin_base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block nav_active %}offers{% endblock %}
+{% block breadcrumb %}{{ page_title }}{% endblock %}
+{% block extra_css %}
+<style>
+    .of-form-page {
+        width: 100%;
+        max-width: 1100px;
+    }
+    .of-back {
+        display: inline-flex;
+        color: var(--primary);
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 18px;
+    }
+    .of-form-card {
+        padding: 32px;
+    }
+    .of-form-heading {
+        padding-bottom: 22px;
+        margin-bottom: 26px;
+        border-bottom: 1px solid var(--line);
+    }
+    .of-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 26px 30px;
+    }
+    .of-field {
+        min-width: 0;
+    }
+    .of-field .form-label {
+        margin-bottom: 10px;
+    }
+    .of-field .form-input {
+        height: 50px;
+    }
+    .of-required {
+        color: #dc2626;
+    }
+    .of-help {
+        display: block;
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+    .of-error {
+        display: block;
+        margin-top: 7px;
+        color: #dc2626;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+    .of-field.has-error .form-input {
+        border-color: #ef4444;
+        background: #fffafa;
+    }
+    .of-form-errors {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-left: 4px solid #ef4444;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 24px;
+        color: #991b1b;
+        font-size: 14px;
+    }
+    .of-info {
+        background: var(--tint);
+        border: 1px solid var(--tint-2);
+        border-radius: 14px;
+        padding: 18px;
+        margin-top: 28px;
+        color: var(--primary-dark);
+        font-size: 13px;
+        line-height: 1.7;
+    }
+    .of-form-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 14px;
+        padding-top: 26px;
+        margin-top: 28px;
+        border-top: 1px solid var(--line);
+    }
+    .of-form-actions .btn {
+        min-width: 130px;
+    }
+    .of-form-actions .btn:disabled {
+        opacity: .65;
+        cursor: not-allowed;
+    }
+    @media (max-width: 720px) {
+        .of-form-grid {
+            grid-template-columns: 1fr;
+        }
+        .of-form-card {
+            padding: 22px;
+        }
+        .of-form-actions {
+            flex-direction: column-reverse;
+        }
+        .of-form-actions .btn {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="of-form-page">
+    <a href="{% url list_url_name %}" class="of-back">
+        ← Back to {{ offer_type }} Offers
+    </a>
+    <header class="page-head">
+        <div>
+            <p class="page-eyebrow">Sales Management</p>
+            <h1 class="page-title">{{ page_title }}</h1>
+            <p class="page-subtitle">
+                Configure the promotional discount and validity period.
+            </p>
+        </div>
+    </header>
+    <section class="card of-form-card">
+        <div class="of-form-heading">
+            <h2 class="card-title">Offer Details</h2>
+            <p class="card-sub">
+                Enter the details of your {{ offer_type|lower }} offer.
+            </p>
+        </div>
+        <form method="POST" id="offerForm">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <div class="of-form-errors" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% for hidden in form.hidden_fields %}
+                {{ hidden }}
+                {% for error in hidden.errors %}
+                    <p class="of-error">{{ error }}</p>
+                {% endfor %}
+            {% endfor %}
+            <div class="of-form-grid">
+                {% for field in form.visible_fields %}
+                    <div class="of-field {% if field.errors %}has-error{% endif %}">
+                        <label class="form-label"
+                               for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                            {% if field.field.required %}
+                                <span class="of-required">*</span>
+                            {% endif %}
+                        </label>
+                        {{ field }}
+                        {% if field.name == "offer_name" %}
+                            <span class="of-help">
+                                Enter a name for this promotional offer.
+                            </span>
+                        {% elif field.name == "product" %}
+                            <span class="of-help">
+                                Select the product to receive the discount.
+                            </span>
+                        {% elif field.name == "category" %}
+                            <span class="of-help">
+                                Select the category to receive the discount.
+                            </span>
+                        {% elif field.name == "discount_percentage" %}
+                            <span class="of-help">
+                                Enter a percentage between 0.01 and 70.
+                            </span>
+                        {% elif field.name == "start_date" %}
+                            <span class="of-help">
+                                Date from which the offer becomes available.
+                            </span>
+                        {% elif field.name == "end_date" %}
+                            <span class="of-help">
+                                The offer remains valid through this date.
+                            </span>
+                        {% elif field.name == "is_active" %}
+                            <span class="of-help">
+                                Enable or disable this promotional offer.
+                            </span>
+                        {% endif %}
+                        {% for error in field.errors %}
+                            <span class="of-error">{{ error }}</span>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="of-info">
+                <strong>Offer Eligibility</strong>
+                <p>
+                    Only one enabled {{ offer_type|lower }} offer can exist
+                    for the same {{ offer_type|lower }} during an overlapping
+                    date range.
+                </p>
+                <p>
+                    When both product and category offers are applicable,
+                    the customer receives the higher discount.
+                    Offers are not combined.
+                </p>
+            </div>
+            <div class="of-form-actions">
+                <a href="{% url list_url_name %}" class="btn btn-ghost">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="btn btn-primary"
+                        id="offerSubmitBtn">
+                    {% if is_edit %}
+                        Save Changes
+                    {% else %}
+                        Add Offer
+                    {% endif %}
+                </button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("offerForm");
+    const startDate = document.getElementById("id_start_date");
+    const endDate = document.getElementById("id_end_date");
+    const submitBtn = document.getElementById("offerSubmitBtn");
+    const originalContent = submitBtn.innerHTML;
+    function updateEndDate() {
+        if (startDate.value) {
+            endDate.min = startDate.value;
+        } else {
+            endDate.removeAttribute("min");
+        }
+    }
+    startDate.addEventListener("change", updateEndDate);
+    updateEndDate();
+    form.addEventListener("submit", function () {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Saving...";
+    });
+    window.addEventListener("pageshow", function () {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalContent;
+    });
+});
+</script>
+{% endblock %}
