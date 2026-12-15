@@ -221,30 +221,7 @@
     text-align: left;
     overflow-wrap: anywhere;
 }
-.pdp-rating {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 22px;
-    font-size: 12px;
-}
-.pdp-stars {
-    background: linear-gradient(90deg, #e08a4a, #99420a);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-    letter-spacing: 1px;
-    font-size: 17px;
-}
-.pdp-rating-number { font-weight: 700; }
-.pdp-rating a {
-    color: var(--muted);
-    border-bottom: 1px solid transparent;
-    transition: color .2s ease, border-color .2s ease;
-}
-.pdp-rating a:hover { color: var(--pdp-brown); border-color: currentColor; }
+
  .pdp-price-box {
     position: relative;
     overflow: hidden;
@@ -263,21 +240,23 @@
 }
 .pdp-prices {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
 }
 .pdp-price {
     font-family: var(--font-serif);
-    font-size: 36px;
+    font-size: clamp(22px, 2.2vw, 28px);
     font-weight: 700;
     color: var(--heading);
     line-height: 1;
+    white-space: nowrap;
 }
 .pdp-old-price {
     color: var(--muted);
     font-size: 14px;
     text-decoration: line-through;
+    white-space: nowrap;
 }
 .pdp-discount {
     padding: 4px 10px;
@@ -287,6 +266,7 @@
     font-size: 11px;
     font-weight: 800;
     letter-spacing: .4px;
+    white-space: nowrap;
     box-shadow: 0 8px 14px -8px rgba(201, 101, 42, .9);
 }
 .pdp-stock {
@@ -324,7 +304,7 @@
 .pdp-section-heading {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 12px;
     margin: 24px 0 13px;
     color: var(--heading);
@@ -344,16 +324,7 @@
     background: var(--pdp-orange);
     vertical-align: middle;
 }
-.pdp-size-guide {
-    color: var(--pdp-brown);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-    border-bottom: 1px solid transparent;
-    transition: border-color .2s ease;
-}
-.pdp-size-guide:hover { border-color: currentColor; }
+
  .pdp-sizes {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -801,6 +772,101 @@
     transform: translateY(28px);
     transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1);
 }
+/* ---------- Product offer information ---------- */
+.pdp-applied-offer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 16px;
+    margin: 0 0 22px;
+    border: 1px solid #cce5d0;
+    border-radius: 18px;
+    background: #edf7ee;
+}
+.pdp-offer-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #dcefe0;
+    color: #267342;
+}
+.pdp-offer-icon svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.pdp-offer-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.pdp-offer-content strong {
+    color: #267342;
+    font-size: 13px;
+    font-weight: 800;
+}
+.pdp-offer-content span {
+    color: #267342;
+    font-size: 12px;
+    font-weight: 600;
+}
+.pdp-offer-content small {
+    color: #64816b;
+    font-size: 11px;
+}
+.pdp-coupon .pdp-offer-auto {
+    margin-top: 8px;
+    color: #267342;
+    font-weight: 600;
+}
+/* ---------- Related product pricing ---------- */
+.pdp-related-prices {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin: 8px 8px 0;
+}
+.pdp-related-final-price {
+    color: var(--pdp-brown);
+    font-size: 15px;
+    font-weight: 800;
+}
+.pdp-related-prices .pdp-old-price {
+    font-size: 12px;
+    font-weight: 500;
+}
+.pdp-related-prices .pdp-discount {
+    font-size: 9px;
+    padding: 4px 7px;
+}
+.pdp-related-savings {
+    margin: 6px 8px 0;
+    color: #267342;
+    font-size: 11px;
+    font-weight: 600;
+}
+@media (max-width: 760px) {
+    .pdp-related-prices {
+        margin-left: 4px;
+        margin-right: 4px;
+    }
+    .pdp-related-savings {
+        margin-left: 4px;
+    }
+    .pdp-related-final-price {
+        font-size: 14px;
+    }
+}
 .js .pdp-reveal.is-visible { opacity: 1; transform: none; }
  /* ---------- Animations ---------- */
 @keyframes pdpFadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
@@ -940,39 +1006,34 @@
                 &nbsp;•&nbsp; Curated Footwear
             </p>
              <h1 class="pdp-title">{{ product.name }}</h1>
-             <div class="pdp-rating">
-                <span class="pdp-stars" aria-label="Product rating">
-                    {% if product.rating %}
-                        ★★★★★
-                    {% else %}
-                        ☆☆☆☆☆
-                    {% endif %}
-                </span>
-                {% if product.rating %}
-                    <span class="pdp-rating-number">{{ product.rating|floatformat:1 }}</span>
-                {% else %}
-                    <span class="pdp-rating-number">New</span>
-                {% endif %}
-                <span>·</span>
-                <a href="#pdpReviews">Read reviews</a>
-            </div>
+             
              <div class="pdp-price-box">
-                <div class="pdp-prices">
-                    <span class="pdp-price">₹{{ product.price|floatformat:2 }}</span>
-                    {% if product.discount_percentage %}
-                        <span class="pdp-discount">
-                            {{ product.discount_percentage }}% OFF
-                        </span>
-                    {% endif %}
-                </div>
-                 {% if is_sold_out %}
-                    <span class="pdp-stock sold">Sold out</span>
-                {% elif total_stock <= 5 %}
-                    <span class="pdp-stock low">Only {{ total_stock }} left</span>
-                {% else %}
-                    <span class="pdp-stock">In stock</span>
-                {% endif %}
-            </div>
+    <div class="pdp-prices">
+        {% if product.pricing.has_offer %}
+            <span class="pdp-price">
+                ₹{{ product.pricing.final_price|floatformat:2 }}
+            </span>
+            <del class="pdp-old-price">
+                ₹{{ product.pricing.original_price|floatformat:2 }}
+            </del>
+            <span class="pdp-discount">
+                {{ product.pricing.discount_percentage|floatformat:"-2" }}% OFF
+            </span>
+        {% else %}
+            <span class="pdp-price">
+                ₹{{ product.price|floatformat:2 }}
+            </span>
+        {% endif %}
+    </div>
+    {% if is_sold_out %}
+        <span class="pdp-stock sold">Sold out</span>
+    {% elif total_stock <= 5 %}
+        <span class="pdp-stock low">Only {{ total_stock }} left</span>
+    {% else %}
+        <span class="pdp-stock">In stock</span>
+    {% endif %}
+</div>
+           
              {% if product.description %}
                 <p class="pdp-description">{{ product.description }}</p>
             {% endif %}
@@ -989,7 +1050,7 @@
             {% endif %}
              <div class="pdp-section-heading">
                 <span>Size (UK / India)</span>
-                <a href="#pdpSizeGuide" class="pdp-size-guide">Size guide ↗</a>
+
             </div>
              {% if is_sold_out %}
                 <p class="pdp-empty-note">
@@ -1080,61 +1141,7 @@
             </div>
         </section>
     </div>
-     <!-- Highlights, coupons and size guide -->
-    <section class="pdp-details">
-        <div class="pdp-details-grid">
-             <div class="pdp-detail-panel pdp-reveal">
-                <h2>Product highlights</h2>
-                <ul class="pdp-highlights">
-                    {% if product.color %}
-                        <li>Color: {{ product.color }}</li>
-                    {% endif %}
-                    {% if product.occasion %}
-                        <li>Suitable for: {{ product.occasion }}</li>
-                    {% endif %}
-                    {% if product.category %}
-                        <li>Collection: {{ product.category.name }}</li>
-                    {% endif %}
-                    <li>Designed for everyday style and comfort.</li>
-                    <li>Choose your available UK size before checkout.</li>
-                </ul>
-            </div>
-             <div class="pdp-detail-panel pdp-reveal" style="transition-delay:.1s">
-                <h2>Offers &amp; coupons</h2>
-                {% for coupon in coupons %}
-                    <div class="pdp-coupon">
-                        <strong>{{ coupon.code }}</strong>
-                        <p>{{ coupon.description }}</p>
-                    </div>
-                {% empty %}
-                    <p class="pdp-empty-note">
-                        No product-specific coupons are available right now.
-                        Check the offers section for current promotions.
-                    </p>
-                    <a href="{% url 'home' %}#sale" class="pdp-size-guide">
-                        Explore current offers →
-                    </a>
-                {% endfor %}
-            </div>
-         </div>
-         <div class="pdp-detail-panel pdp-reviews pdp-reveal" id="pdpReviews">
-            <h2>Customer reviews</h2>
-            {% for review in reviews %}
-                <article class="pdp-review">
-                    <div class="pdp-review-top">
-                        <span>{{ review.user.fullname|default:"Customer" }}</span>
-                        <span class="pdp-stars">{{ review.rating }} ★</span>
-                    </div>
-                    <p>{{ review.comment }}</p>
-                </article>
-            {% empty %}
-                <p class="pdp-empty-note">
-                    There are no customer reviews for this product yet.
-                    Be the first to share your experience after purchasing.
-                </p>
-            {% endfor %}
-        </div>
-     </section>
+    
      <!-- Related products -->
     <section class="pdp-related">
         <h2 class="pdp-reveal">You may also like</h2>
@@ -1158,7 +1165,28 @@
                             {{ item.name }}
                         </a>
                     </h3>
-                    <p>₹{{ item.price|floatformat:2 }}</p>
+                   <div class="pdp-related-prices">
+    {% if item.pricing.has_offer %}
+        <span class="pdp-related-final-price">
+            ₹{{ item.pricing.final_price|floatformat:2 }}
+        </span>
+        <del class="pdp-old-price">
+            ₹{{ item.pricing.original_price|floatformat:2 }}
+        </del>
+        <span class="pdp-discount">
+            {{ item.pricing.discount_percentage|floatformat:"-2" }}% OFF
+        </span>
+    {% else %}
+        <span class="pdp-related-final-price">
+            ₹{{ item.price|floatformat:2 }}
+        </span>
+    {% endif %}
+</div>
+{% if item.pricing.has_offer %}
+    <div class="pdp-related-savings">
+        Save ₹{{ item.pricing.discount_amount|floatformat:2 }}
+    </div>
+{% endif %}
                 </article>
             {% empty %}
                 <p class="pdp-empty-note">

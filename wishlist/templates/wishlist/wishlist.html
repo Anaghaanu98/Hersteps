@@ -301,13 +301,37 @@
         color: var(--brown);
     }
 
-    .wishlist-price {
-        margin: 0 0 10px;
-        color: var(--brown);
-        font-size: 16px;
-        font-weight: 800;
-        letter-spacing: .2px;
-    }
+.wishlist-prices {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 10px;
+}
+.wishlist-price {
+    margin: 0;
+    color: var(--brown);
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: .2px;
+    white-space: nowrap;
+}
+.wishlist-old-price {
+    color: var(--muted, #897d75);
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: line-through;
+    white-space: nowrap;
+}
+.wishlist-discount {
+    padding: 4px 7px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #c9652a, var(--brown));
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
 
     .wishlist-stock {
         display: inline-flex;
@@ -789,9 +813,23 @@
                                 </a>
                             </h3>
 
-                            <p class="wishlist-price">
-                                ₹{{ product.price }}
-                            </p>
+                            <div class="wishlist-prices">
+    {% if product.pricing.has_offer %}
+        <span class="wishlist-price">
+            ₹{{ product.pricing.final_price|floatformat:2 }}
+        </span>
+        <del class="wishlist-old-price">
+            ₹{{ product.pricing.original_price|floatformat:2 }}
+        </del>
+        <span class="wishlist-discount">
+            {{ product.pricing.discount_percentage|floatformat:"-2" }}% OFF
+        </span>
+    {% else %}
+        <span class="wishlist-price">
+            ₹{{ product.price|floatformat:2 }}
+        </span>
+    {% endif %}
+</div>
 
                             {% if product.total_stock > 0 %}
                                 <p class="wishlist-stock">In Stock</p>

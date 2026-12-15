@@ -3,6 +3,12 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.db.models import Prefetch
 from django.utils import timezone
 from .models import ProductOffer, CategoryOffer
+from django.db.models import (
+    OuterRef, Subquery, DecimalField,
+    Value, F, ExpressionWrapper
+)
+from django.db.models.functions import Coalesce, Greatest, Round
+
 
 
 def get_active_product_offers():
@@ -116,3 +122,59 @@ def attach_product_pricing(products):
     for product in products:
         product.pricing = get_product_pricing(product)
     return products
+
+def annotate_effective_price(queryset):
+    percentage_field = DecimalField(
+        max_digits=5,
+        decimal_places=2
+    )
+    money_field = DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+
+    product_offer = get_active_product_offers().filter(
+        product_id=OuterRef("pk")
+    ).values("discount_percentage")[:1]
+
+    category_offer = get_active_category_offers().filter(
+        category_id=OuterRef("category_id")
+    ).values("discount_percentage")[:1]
+
+    return queryset.annotate(
+        product_offer_percentage=Coalesce(
+            Subquery(
+                product_offer,
+                output_field=percentage_field
+            ),
+            Value(Decimal("0.00")),
+            output_field=percentage_field
+        ),
+        category_offer_percentage=Coalesce(
+            Subquery(
+                category_offer,
+                output_field=percentage_field
+            ),
+            Value(Decimal("0.00")),
+            output_field=percentage_field
+        )
+    ).annotate(
+        best_offer_percentage=Greatest(
+            F("product_offer_percentage"),
+            F("category_offer_percentage")
+        )
+    ).annotate(
+        offer_discount_amount=Round(
+            ExpressionWrapper(
+                F("price") * F("best_offer_percentage")
+                / Value(Decimal("100")),
+                output_field=money_field
+            ),
+            precision=2
+        )
+    ).annotate(
+        effective_price=ExpressionWrapper(
+            F("price") - F("offer_discount_amount"),
+            output_field=money_field
+        )
+    )
